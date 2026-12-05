@@ -1,0 +1,189 @@
+\set ON_ERROR_STOP 1
+\set QUIET 1
+\pset tuples_only on
+\pset format unaligned
+-- users (device ids)
+\set c1 '''aaaaaaaa-0000-4000-8000-000000000001'''
+\set c2 '''aaaaaaaa-0000-4000-8000-000000000002'''
+\set c3 '''aaaaaaaa-0000-4000-8000-000000000003'''
+\set c4 '''aaaaaaaa-0000-4000-8000-000000000004'''
+\set dchef '''bbbbbbbb-0000-4000-8000-000000000001'''
+\set dwait '''bbbbbbbb-0000-4000-8000-000000000002'''
+\set ddrv '''bbbbbbbb-0000-4000-8000-000000000003'''
+\set dsup '''bbbbbbbb-0000-4000-8000-000000000004'''
+\set down '''bbbbbbbb-0000-4000-8000-000000000005'''
+create or replace function public.t_expect_fail(p_sql text, p_msg text) returns text language plpgsql as $$
+begin execute p_sql; raise exception 'EXPECTED FAILURE DID NOT HAPPEN: %', p_sql;
+exception when others then
+  if sqlerrm like 'EXPECTED FAILURE%' then raise; end if;
+  if p_msg is not null and sqlerrm not like '%'||p_msg||'%' then raise exception 'wrong error for %: got %', p_sql, sqlerrm; end if;
+  return 'ok-fail: '||sqlerrm; end $$;
+grant execute on function public.t_expect_fail(text,text) to authenticated;
+select code as t2code from dining_tables where label=2 \gset
+select code as t5code from dining_tables where label=5 \gset
+
+\echo '--- customers join table 2'
+select set_config('request.jwt.claims', json_build_object('sub',:c1,'role','authenticated')::text, false); set role authenticated;
+select table_info(:'t2code')->>'devices';
+select (join_table(:'t2code','منة')) as j1 \gset
+select :'j1'::jsonb->>'session_id' as s1, :'j1'::jsonb->>'guest_id' as g1 \gset
+select join_table(:'t2code','منة 2')->>'guest_id' = :'g1' as same_guest_rejoin;
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c2,'role','authenticated')::text, false); set role authenticated;
+select join_table(:'t2code','عمر')->>'guest_id' as g2 \gset
+\echo '--- order with add-ons, removal, share, courses'
+select id as mod_honey from item_modifiers where item_id='20000000-0000-4000-8000-000000000001' and sort=1 \gset
+select id as ing_sugar from item_ingredients where item_id='20000000-0000-4000-8000-000000000001' and name_en='Sugar' \gset
+select id as ing_core from item_ingredients where item_id='20000000-0000-4000-8000-000000000001' and is_core limit 1 \gset
+select place_order(:'g2', jsonb_build_array(
+  jsonb_build_object('item_id','20000000-0000-4000-8000-000000000001','qty',2,'modifier_ids',jsonb_build_array(:mod_honey),'removed_ids',jsonb_build_array(:ing_sugar),'course',1),
+  jsonb_build_object('item_id','20000000-0000-4000-8000-000000000006','qty',1,'share_with',jsonb_build_array(:'g1'),'note','well done','course',3)), 'courses');
+select t_expect_fail(format('select place_order(%L, %L::jsonb)', :'g2', jsonb_build_array(jsonb_build_object('item_id','20000000-0000-4000-8000-000000000001','removed_ids',jsonb_build_array(:ing_core)))), 'cannot_remove_core');
+select t_expect_fail(format('select place_order(%L, %L::jsonb)', :'g1', '[{"item_id":"20000000-0000-4000-8000-000000000001"}]'), 'not_allowed');
+select 'tea unit price (35+5) = '||unit_price||' mode '||course_mode from order_items where session_id=:'s1' and item_id='20000000-0000-4000-8000-000000000001';
+select 'bill '||(app.bill(:'s1'))::text;
+select 'call '||call_waiter(:'g2','water') is not null;
+\echo '--- RLS: customer sees only own; stranger sees nothing'
+select 'c2 sessions visible: '||count(*) from sessions;
+select 'c2 staff rows: '||count(*)||' tables rows: '||(select count(*) from dining_tables) from staff;
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c4,'role','authenticated')::text, false); set role authenticated;
+select 'stranger sees sessions: '||count(*)||' items: '||(select count(*) from order_items) from sessions;
+select 'stranger snapshot sessions: '||jsonb_array_length(live_snapshot()->'sessions');
+select t_expect_fail(format('select call_waiter(%L,''help'')', :'g2'), 'not_allowed');
+
+\echo '--- chef login + kitchen'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dchef,'role','authenticated')::text, false); set role authenticated;
+select 'wrong pin: '||(staff_login('10000000-0000-4000-8000-000000000003','0000'))::text;
+select 'right pin: '||(staff_login('10000000-0000-4000-8000-000000000003','1111'))::text;
+select 'snapshot role '||(live_snapshot()->'me'->>'role')||' sessions '||jsonb_array_length(live_snapshot()->'sessions');
+select id as oi_tea from order_items where session_id=:'s1' and item_id='20000000-0000-4000-8000-000000000001' \gset
+select id as oi_grill from order_items where session_id=:'s1' and item_id='20000000-0000-4000-8000-000000000006' \gset
+select 'queue '||((live_snapshot()->'queue'))::text;
+select set_auto_stages(false);
+select accept_item(:'oi_grill');
+select t_expect_fail(format('select accept_item(%L)', :'oi_grill'), 'already_taken');
+select send_message(:'oi_grill','الكفتة خلصت، ينفع كباب؟','[{"ar":"اه","en":"Yes"},{"ar":"لأ","en":"No"}]') as msg \gset
+select next_stage(:'oi_grill');
+select 'grill stage '||stage_index||' '||status||' auto '||auto_stages from order_items where id=:'oi_grill';
+select t_expect_fail('select ack_call(gen_random_uuid())','not_allowed');
+\echo '--- customer answers'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c1,'role','authenticated')::text, false); set role authenticated;
+select answer_message(:'g1', :'msg', 0);
+select t_expect_fail(format('select answer_message(%L,%L,5)', :'g1', :'msg'), 'bad_answer');
+\echo '--- auto stages by clock'
+reset role;
+update order_items set status='cooking', chef_id='10000000-0000-4000-8000-000000000004', auto_stages=true, stage_index=0,
+  stage_started_at=now()-interval '3 min', accepted_at=now()-interval '3 min' where id=:'oi_tea';
+select 'advanced '||advance_auto_items();
+select 'tea after 3min (stages 2+2): stage '||stage_index||' '||status from order_items where id=:'oi_tea';
+update order_items set stage_started_at=now()-interval '10 min' where id=:'oi_tea';
+select 'advanced '||advance_auto_items();
+select 'tea now: '||status from order_items where id=:'oi_tea';
+\echo '--- waiter'
+select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select staff_login('10000000-0000-4000-8000-000000000005','3333')->>'ok';
+select ack_call(id) from waiter_calls where session_id=:'s1';
+select serve_item(:'oi_tea');
+select waiter_order(:'s1', null, 'ضيف الويتر', '[{"item_id":"20000000-0000-4000-8000-000000000003"}]');
+select t_expect_fail(format('select close_session(%L)', :'s1'), 'unpaid_balance');
+\echo '--- paying: each, equal tax'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c1,'role','authenticated')::text, false); set role authenticated;
+select set_bill_options(:'s1','each','equal');
+select 'bill each/equal '||(app.bill(:'s1'))::text;
+select 'c1 paid online '||pay_online_demo(:'g1');
+select t_expect_fail(format('select pay_online_demo(%L)', :'g1'), 'already_paid');
+select t_expect_fail(format('select set_bill_options(%L,''together'',''equal'')', :'s1'), 'payment_started');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c2,'role','authenticated')::text, false); set role authenticated;
+select 'c2 asks cash '||request_cash(:'g2');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select 'waiter collects c2 '||collect_cash(:'s1', :'g2');
+select id as g3 from guests where session_id=:'s1' and added_by is not null \gset
+select 'waiter collects g3 '||collect_cash(:'s1', :'g3');
+select 'fully paid '||app.fully_paid(:'s1');
+select close_session(:'s1');
+select 'closed total '||total||' status '||status from sessions where id=:'s1';
+select 'waiter debt '||(live_snapshot()->'debts'->>'10000000-0000-4000-8000-000000000005');
+\echo '--- rating after close'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c1,'role','authenticated')::text, false); set role authenticated;
+select 'c1 still sees closed: '||jsonb_array_length(live_snapshot()->'sessions');
+select rate(:'g1', jsonb_build_object('20000000-0000-4000-8000-000000000006',5), jsonb_build_object('10000000-0000-4000-8000-000000000004',4,'10000000-0000-4000-8000-000000000005',5));
+select t_expect_fail(format('select place_order(%L, %L::jsonb)', :'g1', '[{"item_id":"20000000-0000-4000-8000-000000000001"}]'), 'session_closed');
+
+\echo '--- delivery'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c3,'role','authenticated')::text, false); set role authenticated;
+select t_expect_fail('select start_order(''delivery'',''هالة'',''0100'')','bad_phone');
+select start_order('delivery','هالة','0100 555 0142','12 ش الجيش، الدور 3',2,0) as d \gset
+select :'d'::jsonb->>'session_id' as sd, :'d'::jsonb->>'guest_id' as gd \gset
+select place_order(:'gd','[{"item_id":"20000000-0000-4000-8000-000000000005","qty":2}]');
+select 'delivery bill (no service, fee 35) '||(app.bill(:'sd'))::text;
+select t_expect_fail(format('select call_waiter(%L,''help'')', :'gd'), 'dine_only');
+select 'cash on delivery pending '||request_cash(:'gd', true);
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:ddrv,'role','authenticated')::text, false); set role authenticated;
+select staff_login('10000000-0000-4000-8000-000000000007','5555')->>'ok';
+select t_expect_fail(format('select rider_pickup(%L)', :'sd'), 'not_ready');
+reset role; update order_items set status='ready', ready_at=now() where session_id=:'sd'; select set_config('request.jwt.claims', json_build_object('sub',:ddrv,'role','authenticated')::text, false); set role authenticated;
+select rider_pickup(:'sd');
+select t_expect_fail(format('select close_session(%L)', :'s1'), '');
+select 'rider handover collected '||handover(:'sd');
+select 'rider debt '||(live_snapshot()->'debts'->>'10000000-0000-4000-8000-000000000007');
+
+\echo '--- takeaway'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c3,'role','authenticated')::text, false); set role authenticated;
+select start_order('takeaway','سامح','0122 555 0188',null,null,30) as t \gset
+select :'t'::jsonb->>'session_id' as st, :'t'::jsonb->>'guest_id' as gt \gset
+select place_order(:'gt','[{"item_id":"20000000-0000-4000-8000-000000000007"}]');
+select 'takeaway paid online '||pay_online_demo(:'gt', true);
+reset role; update order_items set status='ready' where session_id=:'st';
+select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select 'takeaway handover collected '||handover(:'st');
+select t_expect_fail(format('select handover(%L)', :'sd'), 'session_closed');
+
+\echo '--- supervisor view-as'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c4,'role','authenticated')::text, false); set role authenticated;
+select (join_table(:'t5code','زبون تجربة'))->>'guest_id' as g5 \gset
+select place_order(:'g5','[{"item_id":"20000000-0000-4000-8000-000000000002"}]');
+select id as oi5 from order_items where guest_id=:'g5' \gset
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dsup,'role','authenticated')::text, false); set role authenticated;
+select staff_login('10000000-0000-4000-8000-000000000002','9999')->>'role';
+select t_expect_fail(format('select accept_item(%L)', :'oi5'), 'not_allowed');
+select act_as('10000000-0000-4000-8000-000000000003');
+select 'acting role '||(live_snapshot()->'me'->>'role')||' real '||(live_snapshot()->'me'->>'real_role');
+select accept_item(:'oi5');
+select act_as('10000000-0000-4000-8000-000000000001');
+select 'as owner stats orders '||(owner_stats(now()-interval '30 days', now())->'kpis'->>'orders');
+select act_as(null);
+select 'supervisor orders as customer: '||place_order(:'g5','[{"item_id":"20000000-0000-4000-8000-000000000001"}]');
+select 'ordered_by_staff set: '||(ordered_by_staff is not null) from order_items where guest_id=:'g5' and item_id='20000000-0000-4000-8000-000000000001';
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dchef,'role','authenticated')::text, false); set role authenticated;
+select t_expect_fail('select act_as(''10000000-0000-4000-8000-000000000001'')','not_allowed');
+
+\echo '--- owner'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select staff_login('10000000-0000-4000-8000-000000000001','123456')->>'role';
+select 'owner sees staff rows '||count(*) from staff;
+select upsert_menu_item('{"category_id":3,"name_ar":"فتة","name_en":"Fattah","price":180,"stages":[{"name_ar":"تجهيز","minutes":5},{"name_ar":"تقديم","minutes":2}],"ingredients":[{"name_ar":"رز","is_core":true},{"name_ar":"ثوم"}],"modifiers":[{"name_ar":"لحمة زيادة","price":60}]}') as fattah \gset
+select 'fattah parts '||(select count(*) from item_stages where item_id=:'fattah')||'/'||(select count(*) from item_ingredients where item_id=:'fattah')||'/'||(select count(*) from item_modifiers where item_id=:'fattah');
+select id as ing_rice from item_ingredients where item_id=:'fattah' and is_core \gset
+select upsert_menu_item(jsonb_build_object('id',:'fattah','category_id',3,'name_ar','فتة','price',190,'stages','[{"name_ar":"كله","minutes":6}]'::jsonb,'ingredients',jsonb_build_array(jsonb_build_object('id',:ing_rice,'name_ar','رز مصري','is_core',true)),'modifiers','[]'::jsonb));
+select 'fattah after edit '||price||' ings '||(select string_agg(name_ar,',') from item_ingredients where item_id=:'fattah')||' active mods '||(select count(*) from item_modifiers where item_id=:'fattah' and active) from menu_items where id=:'fattah';
+select set_item_flags(:'fattah', null, false);
+select upsert_staff('{"name_ar":"ياسمين","name_en":"Yasmin","role":"waiter","pin":"7777"}') as newstaff \gset
+select t_expect_fail('select upsert_staff(''{"name_ar":"x","role":"waiter","pin":"12"}'')','bad_pin');
+select t_expect_fail('select set_staff_active(''10000000-0000-4000-8000-000000000001'', false)','cannot_disable_self');
+select 'settle rider '||settle_cash('10000000-0000-4000-8000-000000000007');
+select 'stats '||jsonb_pretty(owner_stats(now()-interval '7 days', now())->'kpis');
+select 'channels '||((owner_stats(now()-interval '7 days', now())->'channels'))::text;
+select 'export rows '||count(*) from owner_export(now()-interval '7 days', now());
+update settings set vat_pct=99;
+select 'direct update blocked? vat='||vat_pct from settings;
+select update_settings('{"vat_pct":14,"service_pct":10}');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c4,'role','authenticated')::text, false); set role authenticated;
+select t_expect_fail(format('select place_order(%L, %L::jsonb)', :'g5', jsonb_build_array(jsonb_build_object('item_id',:'fattah'))), 'item_sold_out');
+\echo '--- new waiter logs in; lockout'
+select staff_login(:'newstaff','7777')->>'ok';
+select staff_login('10000000-0000-4000-8000-000000000006','0') from generate_series(1,5);
+select t_expect_fail('select staff_login(''10000000-0000-4000-8000-000000000006'',''4444'')','locked');
+\echo '--- device limit'
+reset role; update settings set max_devices=1;
+select set_config('request.jwt.claims', json_build_object('sub','cccccccc-0000-4000-8000-000000000009','role','authenticated')::text, false); set role authenticated;
+select t_expect_fail(format('select join_table(%L,''x'')', :'t5code'), 'table_full');
+\echo ALL FLOWS PASSED

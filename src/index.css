@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body { @apply bg-white text-ink font-sans; }
+  body { -webkit-tap-highlight-color: transparent; overflow-x: clip; }
+  h1, h2, h3 { @apply font-display font-normal leading-tight; }
+  input, select, textarea { font-size: 16px; }
+  :focus-visible { outline: 3px solid theme('colors.tom.DEFAULT'); outline-offset: 2px; }
+  * { min-width: 0; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border-[1.5px] border-line bg-white font-semibold transition hover:border-mut disabled:opacity-45 disabled:cursor-not-allowed; }
+  .btn-sm { @apply min-h-[38px] px-3 text-sm rounded-lg; }
+  .btn-pri { @apply bg-herb border-herb text-white hover:border-herb hover:brightness-110; }
+  .btn-acc { @apply bg-tom border-tom text-white hover:border-tom hover:brightness-110; }
+  .card { @apply bg-white border border-line rounded-2xl p-4; }
+  .col { @apply bg-soft rounded-2xl p-3 grid gap-3 content-start; }
+  .ticket { @apply bg-white border border-line rounded-xl p-3 grid gap-2 border-t-2 border-t-line border-dashed; }
+  .ticket-hot { @apply border-tom; }
+  .input { @apply w-full min-h-[44px] px-3 py-2 rounded-xl border-[1.5px] border-line bg-white; }
+  .label { @apply text-sm font-semibold; }
+  .pill { @apply inline-block text-xs font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap; }
+  .num { @apply whitespace-nowrap tabular-nums; }
+  .ph { @apply block w-full aspect-[4/3] object-cover rounded-xl; background: radial-gradient(120% 95% at 50% 62%, #f3e6d2, #f2d79f); }
+  .board { @apply grid gap-4 items-start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+}

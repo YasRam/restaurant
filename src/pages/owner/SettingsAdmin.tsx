@@ -1,0 +1,60 @@
+import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { useLang } from '../../lib/i18n'
+import { api, errorText } from '../../lib/api'
+import { useMenu } from '../../hooks/data'
+import { Loading } from '../../components/ui'
+import type { Zone } from '../../lib/types'
+
+export default function SettingsAdmin() {
+  const { t, lang } = useLang()
+  const menu = useMenu()
+  const qc = useQueryClient()
+  const [s, setS] = useState({ restaurant_name: '', vat_pct: '', service_pct: '', max_devices: '' })
+  type ZoneDraft = Omit<Partial<Zone>, 'fee' | 'drive_min'> & { fee: number | string; drive_min: number | string }
+  const [zones, setZones] = useState<ZoneDraft[]>([])
+  useEffect(() => {
+    if (!menu.data) return
+    const x = menu.data.settings
+    setS({ restaurant_name: x.restaurant_name, vat_pct: String(x.vat_pct), service_pct: String(x.service_pct), max_devices: String(x.max_devices) })
+    setZones(menu.data.zones)
+  }, [menu.data])
+  if (!menu.data) return <Loading />
+  const run = async (fn: () => Promise<unknown>) => {
+    try { await fn(); toast.success(t('اتحفظ ووصل لكل الأجهزة', 'Saved for every device')); await qc.invalidateQueries({ queryKey: ['menu'] }) } catch (e) { toast.error(errorText(e, lang)) }
+  }
+  const field = (k: keyof typeof s, label: string, type = 'number') => (
+    <label className="grid gap-1.5"><span className="label">{label}</span><input className="input" type={type} value={s[k]} onChange={(e) => setS({ ...s, [k]: e.target.value })} /></label>
+  )
+  return (
+    <div className="grid gap-6 max-w-3xl">
+      <h1 className="text-[40px]">{t('الإعدادات', 'Settings')}</h1>
+      <div className="card grid gap-3 sm:grid-cols-2">
+        {field('restaurant_name', t('اسم المطعم', 'Restaurant name'), 'text')}
+        {field('max_devices', t('أقصى أجهزة على الترابيزة', 'Max devices per table'))}
+        {field('vat_pct', t('الضريبة %', 'VAT %'))}
+        {field('service_pct', t('الخدمة % (الصالة بس)', 'Service % (dine-in only)'))}
+        <button className="btn btn-pri sm:col-span-2" onClick={() => run(() => api.updateSettings({
+          restaurant_name: s.restaurant_name, vat_pct: +s.vat_pct, service_pct: +s.service_pct, max_devices: +s.max_devices,
+        }))}>{t('احفظ', 'Save')}</button>
+        <p className="text-xs text-mut sm:col-span-2">{t('الطلبات اللي اتبعتت قبل التغيير بتفضل بالضريبة القديمة.', 'Orders already sent keep the VAT they were placed with.')}</p>
+      </div>
+      <div className="card grid gap-3">
+        <h2 className="text-[24px]">{t('مناطق التوصيل', 'Delivery zones')}</h2>
+        {zones.map((z, i) => (
+          <div key={z.id ?? 'new' + i} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_7em_7em_auto] items-end border-b border-line pb-3">
+            <label className="grid gap-1"><span className="text-xs text-mut">{t('الاسم', 'Name')}</span><input className="input" value={z.name_ar ?? ''} onChange={(e) => setZones(zones.map((x, j) => j === i ? { ...x, name_ar: e.target.value } : x))} /></label>
+            <label className="grid gap-1"><span className="text-xs text-mut">{t('الرسوم (ج)', 'Fee (EGP)')}</span><input className="input" type="number" value={z.fee} onChange={(e) => setZones(zones.map((x, j) => j === i ? { ...x, fee: e.target.value } : x))} /></label>
+            <label className="grid gap-1"><span className="text-xs text-mut">{t('وقت المشوار (د)', 'Ride (min)')}</span><input className="input" type="number" value={z.drive_min} onChange={(e) => setZones(zones.map((x, j) => j === i ? { ...x, drive_min: e.target.value } : x))} /></label>
+            <div className="flex gap-2 items-center">
+              <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" className="w-5 h-5 accent-herb" checked={z.active ?? true} onChange={(e) => setZones(zones.map((x, j) => j === i ? { ...x, active: e.target.checked } : x))} />{t('شغالة', 'On')}</label>
+              <button className="btn btn-sm" onClick={() => run(() => api.upsertZone({ ...z, name_en: z.name_en || z.name_ar, fee: +z.fee, drive_min: +z.drive_min, sort: i + 1 }))}>{t('احفظ', 'Save')}</button>
+            </div>
+          </div>
+        ))}
+        <button className="btn btn-sm justify-self-start" onClick={() => setZones([...zones, { name_ar: '', name_en: '', fee: 0, drive_min: 15, active: true }])}>{t('+ منطقة', '+ Zone')}</button>
+      </div>
+    </div>
+  )
+}
