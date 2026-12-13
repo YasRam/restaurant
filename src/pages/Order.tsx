@@ -56,7 +56,7 @@ export default function Order() {
 
   return (
     <div>
-      {canImpersonate && asId && <p className="mb-3 rounded-xl bg-sunk text-[#ffe7b0] px-3 py-2 text-sm">{t('إنت شايف الشاشة دي كأنك ', 'You are viewing this as ')}<b>{me.name}</b>. <Link className="underline" to="/view">{t('رجوع للزباين', 'Back to customers')}</Link></p>}
+      {canImpersonate && asId && <p className="mb-3 rounded-xl bg-sunk text-[#ffe7b0] px-3 py-2 text-sm">{t('إنت شايف الشاشة دي كأنك ', 'You are viewing this as ')}<b>{me.name}</b>. <a className="underline" href="/owner/view">{t('رجوع للزباين', 'Back to customers')}</a></p>}
       <Header s={s} guests={guests} me={me} snap={snap} now={now} menu={m} />
       <div className="mt-3"><Seg value={tab} onChange={setTab} options={[
         ['menu', t('المنيو', 'Menu')],
@@ -80,7 +80,7 @@ export default function Order() {
         </div>
       )}
       <CartSheet open={cartOpen} onClose={() => setCartOpen(false)} s={s} menu={m} guests={guests} cart={cart} total={cartTotal}
-        onSend={(mode) => run(async () => { await api.placeOrder(me.id, cart.lines, mode); cart.clear(); setCartOpen(false); setTab('orders') }, t('الطلب وصل المطبخ', 'Sent to the kitchen'))} />
+        onSend={(mode, note) => run(async () => { await api.placeOrder(me.id, note ? cart.lines.map((l) => ({ ...l, note: [l.note, note].filter(Boolean).join(' · ') })) : cart.lines, mode); cart.clear(); setCartOpen(false); setTab('orders') }, t('الطلب وصل المطبخ', 'Sent to the kitchen'))} />
 
       {dine && <button className="btn btn-acc fixed bottom-24 end-4 z-20 rounded-full shadow-lg" onClick={() => setCallOpen(true)}>{t('نادي الويتر', 'Call waiter')}</button>}
       <Sheet open={callOpen} onClose={() => setCallOpen(false)} title={t('محتاج إيه؟', 'What do you need?')}>
@@ -219,10 +219,11 @@ function Orders({ s, snap, menu, guests, me, now, onAnswer }: { s: Session; snap
 }
 
 function CartSheet({ open, onClose, s, menu, guests, cart, total, onSend }: {
-  open: boolean; onClose: () => void; s: Session; menu: Menu; guests: Guest[]; cart: ReturnType<typeof useCart>; total: number; onSend: (mode: 'together' | 'courses') => void
+  open: boolean; onClose: () => void; s: Session; menu: Menu; guests: Guest[]; cart: ReturnType<typeof useCart>; total: number; onSend: (mode: 'together' | 'courses', note: string) => void
 }) {
   const { t, nm, lang } = useLang()
   const [mode, setMode] = useState<'together' | 'courses'>('together')
+  const [orderNote, setOrderNote] = useState('')
   const courses = [t('مشروبات', 'Drinks'), t('مقبلات', 'Starters'), t('أساسي', 'Mains'), t('حلو', 'Dessert')]
   return (
     <Sheet open={open} onClose={onClose} title={t('السلة', 'Your cart')}>
@@ -255,8 +256,10 @@ function CartSheet({ open, onClose, s, menu, guests, cart, total, onSend }: {
           <p className="text-xs text-mut">{mode === 'courses' ? t('رتّب كل صنف: المشروبات الأول وبعدين المقبلات وبعدين الأساسي والحلو.', 'Set a course for each item.') : t('الطباخ يبدأ في أي حاجة فاضي لها.', 'The chef starts whatever he is free for.')}</p>
         </>
       )}
+      <label className="grid gap-1.5 mt-4"><span className="label">{t('ملاحظة على الأوردر كله', 'Note for the whole order')}</span>
+        <input className="input" maxLength={80} value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder={t('مثلاً: عيد ميلاد، هاتوا شمعة', 'e.g. birthday, bring a candle')} /></label>
       <div className="flex justify-between items-center mt-4"><span className="text-sm text-mut">{t('الضريبة والخدمة بتتحسب في الحساب', 'Tax and service are added on the bill')}</span><b className="num">{money(total, lang)}</b></div>
-      <button className="btn btn-pri w-full mt-3" disabled={!cart.lines.length} onClick={() => onSend(mode)}>{t('ابعت للمطبخ', 'Send to kitchen')}</button>
+      <button className="btn btn-pri w-full mt-3" disabled={!cart.lines.length} onClick={() => { onSend(mode, orderNote.trim()); setOrderNote('') }}>{t('ابعت للمطبخ', 'Send to kitchen')}</button>
     </Sheet>
   )
 }
@@ -309,7 +312,7 @@ function BillTab({ s, snap, menu, guests, me, run }: { s: Session; snap: Snapsho
               return <tr key={g.id} className="border-t border-line"><td className="py-2">{g.name}{g.id === me.id && <span className="text-mut text-xs"> ({t('إنت', 'you')})</span>}</td>
                 <td className="text-end num">{money(b.guests[g.id]?.sub ?? 0, lang)}</td><td className="text-end num font-bold">{money(sh, lang)}</td>
                 <td className="ps-2">{sh < 0.01 ? '—' : p ? <span className="pill bg-herb-soft text-herb">{t('دفع', 'Paid')} · {p.method === 'cash' ? t('كاش', 'cash') : t('أونلاين', 'online')}</span>
-                  : pend(g.id) ? <span className="pill bg-sun/30">{t('كاش مستني الويتر', 'Cash pending')}</span> : <span className="pill bg-soft text-mut">{t('لسه', 'Unpaid')}</span>}</td></tr>
+                  : pend(g.id) ? <span className="pill bg-sun/30">{(snap.cash_handler === 'cashier' ? t('كاش مستني الكاشير', 'Cash pending') : t('كاش مستني الويتر', 'Cash pending'))}</span> : <span className="pill bg-soft text-mut">{t('لسه', 'Unpaid')}</span>}</td></tr>
             })}</tbody></table>
         </div>
       )}
@@ -317,7 +320,7 @@ function BillTab({ s, snap, menu, guests, me, run }: { s: Session; snap: Snapsho
         : mePaid ? <Note title={t('إنت دفعت نصيبك', 'You paid your share')} sub={t('مستنيين الباقي.', 'Waiting for the others.')} />
         : pend(whole ? null : me.id) ? (
           <div className="rounded-2xl border-[1.5px] border-sun bg-sun/15 p-3 grid gap-2">
-            <b>{dine ? t('مستنيين الويتر يستلم الكاش', 'Waiting for the waiter to collect') : s.kind === 'delivery' ? t('هتدفع كاش للطيار', 'Cash to the rider') : t('هتدفع كاش عند الاستلام', 'Cash at pickup')}: <span className="num">{money(pend(whole ? null : me.id)!.amount, lang)}</span></b>
+            <b>{dine ? (snap.cash_handler === 'cashier' ? t('ادفع للكاشير', 'Pay at the cashier') : t('مستنيين الويتر يستلم الكاش', 'Waiting for the waiter to collect')) : s.kind === 'delivery' ? t('هتدفع كاش للطيار', 'Cash to the rider') : t('هتدفع كاش عند الاستلام', 'Cash at pickup')}: <span className="num">{money(pend(whole ? null : me.id)!.amount, lang)}</span></b>
             <button className="btn btn-sm btn-pri justify-self-start" onClick={() => setPayOpen(true)}>{t('ادفع أونلاين بدل الكاش', 'Pay online instead')}</button>
           </div>
         ) : due > 0.009 && (
@@ -325,8 +328,8 @@ function BillTab({ s, snap, menu, guests, me, run }: { s: Session; snap: Snapsho
             <div className="flex justify-between items-center"><span className="label">{whole ? t('المطلوب', 'Amount due') : t('نصيبك', 'Your share')}</span><span className="font-display text-3xl num">{money(due, lang)}</span></div>
             <div className="flex gap-2">
               <button className="btn btn-pri flex-1" onClick={() => setPayOpen(true)}>{t('ادفع من الموبايل', 'Pay on phone')}</button>
-              <button className="btn flex-1" onClick={() => run(() => api.requestCash(me.id, whole), dine ? t('الويتر جاي يستلم الكاش', 'A waiter is coming for the cash') : undefined)}>
-                {dine ? t('كاش للويتر', 'Cash to waiter') : s.kind === 'delivery' ? t('كاش للطيار', 'Cash to rider') : t('كاش عند الاستلام', 'Cash at pickup')}</button>
+              <button className="btn flex-1" onClick={() => run(() => api.requestCash(me.id, whole), dine ? (snap.cash_handler === 'cashier' ? t('الكاشير عنده حسابك', 'The cashier has your bill') : t('الويتر جاي يستلم الكاش', 'A waiter is coming for the cash')) : undefined)}>
+                {dine ? (snap.cash_handler === 'cashier' ? t('كاش للكاشير', 'Cash at the cashier') : t('كاش للويتر', 'Cash to waiter')) : s.kind === 'delivery' ? t('كاش للطيار', 'Cash to rider') : t('كاش عند الاستلام', 'Cash at pickup')}</button>
             </div>
           </div>
         )}

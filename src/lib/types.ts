@@ -1,13 +1,13 @@
 // Shapes returned by the database. Names follow the SQL columns.
 
-export type Role = 'owner' | 'supervisor' | 'chef' | 'waiter' | 'driver'
+export type Role = 'owner' | 'supervisor' | 'chef' | 'waiter' | 'cashier' | 'driver'
 export type Kind = 'dine' | 'takeaway' | 'delivery'
 export type ItemStatus = 'queued' | 'cooking' | 'ready' | 'served' | 'cancelled'
 
 export interface Named { name_ar: string; name_en: string }
 
 export interface Settings {
-  id: 1; restaurant_name: string; vat_pct: number; service_pct: number; max_devices: number; currency: string; timezone: string
+  id: 1; restaurant_name: string; vat_pct: number; service_pct: number; max_devices: number; currency: string; timezone: string; cash_handler: 'waiter' | 'cashier'
 }
 export interface Zone extends Named { id: number; fee: number; drive_min: number; sort: number; active: boolean }
 export interface Category extends Named { id: number; course: number; sort: number; active: boolean }
@@ -60,7 +60,7 @@ export interface Payment {
 export interface Me { user_id: string | null; real_staff_id: string | null; staff_id: string | null; role: Role | null; real_role: Role | null }
 
 export interface Snapshot {
-  now: string; me: Me; sessions: Session[]; guests: Guest[]; items: OrderItem[]; shares: Share[]
+  now: string; cash_handler: 'waiter' | 'cashier'; me: Me; sessions: Session[]; guests: Guest[]; items: OrderItem[]; shares: Share[]
   messages: KitchenMessage[]; calls: WaiterCall[]; payments: Payment[]; queue: Record<string, number>
   cooking: number; chefs_on: number; chef_auto: boolean; debts: Record<string, number>
 }

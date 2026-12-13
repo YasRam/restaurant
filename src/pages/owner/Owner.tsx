@@ -16,7 +16,7 @@ export default function Owner() {
     <div>
       <nav className="flex gap-1.5 overflow-x-auto mb-6 print:hidden" aria-label={t('أقسام الإدارة', 'Owner sections')}>
         {tabs.map(([to, label]) => (
-          <NavLink key={to} end to={`/owner/${to}`} className={({ isActive }) => `shrink-0 rounded-xl px-4 min-h-[42px] inline-flex items-center font-semibold border-[1.5px] ${isActive ? 'bg-ink text-white border-ink' : 'bg-white border-line'}`}>{label}</NavLink>
+          <NavLink key={to} end to={`/${to}`} className={({ isActive }) => `shrink-0 rounded-xl px-4 min-h-[42px] inline-flex items-center font-semibold border-[1.5px] ${isActive ? 'bg-ink text-white border-ink' : 'bg-white border-line'}`}>{label}</NavLink>
         ))}
       </nav>
       <Routes>

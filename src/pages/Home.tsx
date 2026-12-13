@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
 import { api, errorText } from '../lib/api'
 import { money } from '../lib/format'
 import { useMenu } from '../hooks/data'
+import { useAccount } from '../lib/account'
 import { Seg } from '../components/ui'
 
 const WHEN: [number, string, string][] = [[0, 'أقرب وقت', 'As soon as possible'], [30, 'بعد نص ساعة', 'In 30 minutes'], [60, 'بعد ساعة', 'In 1 hour']]
@@ -18,6 +19,15 @@ export default function Home() {
   const [f, setF] = useState({ name: '', phone: '', address: '', zone: 0, when: 0 })
   const [busy, setBusy] = useState(false)
   const zones = menu.data?.zones.filter((z) => z.active) ?? []
+  const acc = useAccount()
+  const saved = acc.data?.profile
+  // a signed-in customer starts with their saved name, phone and first address
+  useEffect(() => {
+    if (!saved) return
+    const first = saved.addresses?.[0]
+    setF((x) => ({ ...x, name: x.name || saved.name || '', phone: x.phone || saved.phone || '',
+      address: x.address || first?.address || '', zone: x.zone || first?.zone_id || 0 }))
+  }, [saved])
 
   const start = async () => {
     setBusy(true)
@@ -52,6 +62,12 @@ export default function Home() {
               <input className="input" required dir="ltr" inputMode="tel" maxLength={16} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} autoComplete="tel" placeholder="01x xxxx xxxx" /></label>
             {ch === 'delivery' ? (
               <>
+                {(saved?.addresses?.length ?? 0) > 0 && (
+                  <div className="flex flex-wrap gap-2">{saved!.addresses!.map((ad, i) => (
+                    <button key={i} type="button" className={`btn btn-sm ${f.address === ad.address ? 'btn-pri' : ''}`}
+                      onClick={() => setF({ ...f, address: ad.address, zone: ad.zone_id ?? f.zone })}>{ad.label || ad.address.slice(0, 18)}</button>
+                  ))}</div>
+                )}
                 <label className="grid gap-1.5"><span className="label">{t('العنوان بالتفصيل', 'Full address')}</span>
                   <input className="input" required maxLength={160} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} autoComplete="street-address" placeholder={t('الشارع، رقم العمارة، الدور، الشقة', 'Street, building, floor, flat')} /></label>
                 <label className="grid gap-1.5"><span className="label">{t('المسافة من المطعم', 'Distance from us')}</span>

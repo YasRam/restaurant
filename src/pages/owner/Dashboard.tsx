@@ -40,7 +40,7 @@ export default function Dashboard() {
   const liveDine = snap.sessions.filter((x) => x.kind === 'dine')
   const k = s.kpis
   const KN = { dine: t('الصالة', 'Dine in'), takeaway: t('تيك أواي', 'Takeaway'), delivery: t('ديليفري', 'Delivery') } as const
-  const cashHolders = (staff.data ?? []).filter((p) => (snap.debts[p.id] ?? 0) > 0 || p.role === 'waiter' || p.role === 'driver')
+  const cashHolders = (staff.data ?? []).filter((p) => (snap.debts[p.id] ?? 0) > 0 || p.role === 'driver' || p.role === snap.cash_handler)
 
   const exportCsv = async () => {
     try {

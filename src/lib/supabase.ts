@@ -29,6 +29,11 @@ export function ensureUser(): Promise<string> {
   return ready
 }
 
+/** forget the cached user after sign-out, so the next call signs in anonymously again */
+export function resetUser() {
+  ready = null
+}
+
 export function mediaUrl(path: string | null | undefined): string | null {
   if (!path) return null
   if (path.startsWith('/') || path.startsWith('http')) return path

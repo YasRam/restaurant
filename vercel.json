@@ -1,1 +1,10 @@
-{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+{
+  "rewrites": [
+    { "source": "/kitchen/:path*", "destination": "/kitchen/index.html" },
+    { "source": "/floor/:path*", "destination": "/floor/index.html" },
+    { "source": "/cashier/:path*", "destination": "/cashier/index.html" },
+    { "source": "/delivery/:path*", "destination": "/delivery/index.html" },
+    { "source": "/owner/:path*", "destination": "/owner/index.html" },
+    { "source": "/((?!assets/|seed/|icons/|manifests/|sw\\.js|workbox-).*)", "destination": "/index.html" }
+  ]
+}

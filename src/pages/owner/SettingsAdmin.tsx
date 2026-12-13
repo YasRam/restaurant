@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { useLang } from '../../lib/i18n'
 import { api, errorText } from '../../lib/api'
 import { useMenu } from '../../hooks/data'
-import { Loading } from '../../components/ui'
+import { Loading, Seg } from '../../components/ui'
 import type { Zone } from '../../lib/types'
 
 export default function SettingsAdmin() {
@@ -12,12 +12,14 @@ export default function SettingsAdmin() {
   const menu = useMenu()
   const qc = useQueryClient()
   const [s, setS] = useState({ restaurant_name: '', vat_pct: '', service_pct: '', max_devices: '' })
+  const [cash, setCash] = useState<'waiter' | 'cashier'>('waiter')
   type ZoneDraft = Omit<Partial<Zone>, 'fee' | 'drive_min'> & { fee: number | string; drive_min: number | string }
   const [zones, setZones] = useState<ZoneDraft[]>([])
   useEffect(() => {
     if (!menu.data) return
     const x = menu.data.settings
     setS({ restaurant_name: x.restaurant_name, vat_pct: String(x.vat_pct), service_pct: String(x.service_pct), max_devices: String(x.max_devices) })
+    setCash(x.cash_handler ?? 'waiter')
     setZones(menu.data.zones)
   }, [menu.data])
   if (!menu.data) return <Loading />
@@ -35,8 +37,11 @@ export default function SettingsAdmin() {
         {field('max_devices', t('أقصى أجهزة على الترابيزة', 'Max devices per table'))}
         {field('vat_pct', t('الضريبة %', 'VAT %'))}
         {field('service_pct', t('الخدمة % (الصالة بس)', 'Service % (dine-in only)'))}
+        <div className="grid gap-1.5 sm:col-span-2"><span className="label">{t('مين بيحصّل الكاش في الصالة والتيك أواي؟', 'Who collects cash for tables and takeaway?')}</span>
+          <Seg value={cash} onChange={setCash} options={[['waiter', t('الويتر', 'Waiter')], ['cashier', t('الكاشير', 'Cashier')]]} />
+          <span className="text-xs text-mut">{t('الديليفري الطيار بيحصّله في الحالتين. في وضع الكاشير الطيار بيسلّم الكاش للكاشير.', 'Riders always collect delivery cash; in cashier mode they hand it to the cashier.')}</span></div>
         <button className="btn btn-pri sm:col-span-2" onClick={() => run(() => api.updateSettings({
-          restaurant_name: s.restaurant_name, vat_pct: +s.vat_pct, service_pct: +s.service_pct, max_devices: +s.max_devices,
+          restaurant_name: s.restaurant_name, vat_pct: +s.vat_pct, service_pct: +s.service_pct, max_devices: +s.max_devices, cash_handler: cash,
         }))}>{t('احفظ', 'Save')}</button>
         <p className="text-xs text-mut sm:col-span-2">{t('الطلبات اللي اتبعتت قبل التغيير بتفضل بالضريبة القديمة.', 'Orders already sent keep the VAT they were placed with.')}</p>
       </div>

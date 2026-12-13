@@ -187,3 +187,46 @@ reset role; update settings set max_devices=1;
 select set_config('request.jwt.claims', json_build_object('sub','cccccccc-0000-4000-8000-000000000009','role','authenticated')::text, false); set role authenticated;
 select t_expect_fail(format('select join_table(%L,''x'')', :'t5code'), 'table_full');
 \echo ALL FLOWS PASSED
+\echo '--- cashier mode'
+reset role; update settings set max_devices=5;
+select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select update_settings('{"cash_handler":"cashier"}');
+reset role; select set_config('request.jwt.claims', json_build_object('sub','cccccccc-0000-4000-8000-000000000011','role','authenticated')::text, false); set role authenticated;
+select (join_table(:'t2code','كاشير تست'))->>'guest_id' as gk \gset
+select session_id as sk from guests where id=:'gk' \gset
+select place_order(:'gk','[{"item_id":"20000000-0000-4000-8000-000000000005"}]');
+select 'cash pending '||request_cash(:'gk');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select t_expect_fail(format('select collect_cash(%L, %L)', :'sk', :'gk'), 'not_allowed');
+reset role; select set_config('request.jwt.claims', json_build_object('sub','bbbbbbbb-0000-4000-8000-000000000009','role','authenticated')::text, false); set role authenticated;
+select staff_login('10000000-0000-4000-8000-000000000009','8888')->>'role';
+select 'cashier collects '||collect_cash(:'sk', :'gk');
+select close_session(:'sk');
+select 'cashier debt '||app.debt('10000000-0000-4000-8000-000000000009');
+\echo '--- rider pays cashier, cashier pays owner'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c3,'role','authenticated')::text, false); set role authenticated;
+select start_order('delivery','نور','0100 555 0199','5 ش فؤاد، الدور 2',1,0) as d2 \gset
+select :'d2'::jsonb->>'session_id' as sd2, :'d2'::jsonb->>'guest_id' as gd2 \gset
+select place_order(:'gd2','[{"item_id":"20000000-0000-4000-8000-000000000001"}]');
+reset role; update order_items set status='ready' where session_id=:'sd2';
+select set_config('request.jwt.claims', json_build_object('sub',:ddrv,'role','authenticated')::text, false); set role authenticated;
+select rider_pickup(:'sd2'); select 'rider collected '||handover(:'sd2');
+select 'rider debt before '||app.debt('10000000-0000-4000-8000-000000000007');
+reset role; select set_config('request.jwt.claims', json_build_object('sub','bbbbbbbb-0000-4000-8000-000000000009','role','authenticated')::text, false); set role authenticated;
+select 'cashier receives from rider '||settle_cash('10000000-0000-4000-8000-000000000007');
+select t_expect_fail('select settle_cash(''10000000-0000-4000-8000-000000000005'')','not_allowed');
+select 'rider after '||app.debt('10000000-0000-4000-8000-000000000007')||' cashier now '||app.debt('10000000-0000-4000-8000-000000000009');
+select 'snapshot debts '||(live_snapshot()->'debts')::text||' handler '||(live_snapshot()->>'cash_handler');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select 'owner receives from cashier '||settle_cash('10000000-0000-4000-8000-000000000009');
+select 'cashier after '||app.debt('10000000-0000-4000-8000-000000000009');
+\echo '--- customer profile and history'
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c1,'role','authenticated')::text, false); set role authenticated;
+select save_profile('{"name":"منة","phone":"0100 555 0101","addresses":[{"label":"البيت","address":"7 ش النصر","zone_id":1}]}');
+select 'profile '||(my_profile()->>'name')||' addresses '||jsonb_array_length(my_profile()->'addresses');
+select 'history '||jsonb_array_length(my_orders())||' first items '||jsonb_array_length(my_orders()->0->'items');
+select 'customers visible '||count(*) from customers;
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c4,'role','authenticated')::text, false); set role authenticated;
+select 'other customer sees profiles '||count(*) from customers;
+\echo ALL CASHIER AND ACCOUNT FLOWS PASSED
+

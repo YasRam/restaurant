@@ -6,6 +6,7 @@ import { useLang } from '../lib/i18n'
 import { api, errorText } from '../lib/api'
 import { initial } from '../lib/format'
 import { Empty, Loading } from '../components/ui'
+import { useAccount } from '../lib/account'
 
 export default function TableJoin() {
   const { code = '' } = useParams()
@@ -14,6 +15,8 @@ export default function TableJoin() {
   const info = useQuery({ queryKey: ['table', code], queryFn: () => api.tableInfo(code), retry: false })
   const [name, setName] = useState(() => localStorage.getItem('sofra-name') ?? '')
   const [busy, setBusy] = useState(false)
+  const acc = useAccount()
+  useEffect(() => { if (!name && acc.data?.profile.name) setName(acc.data.profile.name) }, [acc.data]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // this device already sits at the table: go straight in
   useEffect(() => {

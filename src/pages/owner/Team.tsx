@@ -25,7 +25,7 @@ export default function Team() {
     },
   })
   if (!list.data) return <Loading />
-  const roleName = (r: Role) => ({ owner: t('صاحب المطعم', 'Owner'), supervisor: t('مشرف التجربة', 'Demo supervisor'), chef: t('طباخ', 'Chef'), waiter: t('ويتر', 'Waiter'), driver: t('طيار دليفري', 'Rider') }[r])
+  const roleName = (r: Role) => ({ owner: t('صاحب المطعم', 'Owner'), supervisor: t('مشرف التجربة', 'Demo supervisor'), chef: t('طباخ', 'Chef'), waiter: t('ويتر', 'Waiter'), cashier: t('كاشير', 'Cashier'), driver: t('طيار دليفري', 'Rider') }[r])
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     try { await fn(); if (ok) toast.success(ok); await qc.invalidateQueries({ queryKey: ['staff-admin'] }); await qc.invalidateQueries({ queryKey: ['staff'] }) }
     catch (e) { toast.error(errorText(e, lang)) }
@@ -69,7 +69,7 @@ export default function Team() {
           <label className="grid gap-1.5"><span className="label">{t('الاسم بالإنجليزي', 'English name')}</span><input className="input" dir="ltr" value={d.name_en ?? ''} onChange={(e) => setD({ ...d, name_en: e.target.value })} /></label>
           <label className="grid gap-1.5"><span className="label">{t('الدور', 'Role')}</span>
             <select className="input" value={d.role} onChange={(e) => setD({ ...d, role: e.target.value as Role })}>
-              {(['chef', 'waiter', 'driver', 'supervisor', 'owner'] as Role[]).map((r) => <option key={r} value={r}>{roleName(r)}</option>)}</select></label>
+              {(['chef', 'waiter', 'cashier', 'driver', 'supervisor', 'owner'] as Role[]).map((r) => <option key={r} value={r}>{roleName(r)}</option>)}</select></label>
           <label className="grid gap-1.5"><span className="label">{t('الموبايل', 'Mobile')}</span><input className="input" dir="ltr" inputMode="tel" value={d.phone ?? ''} onChange={(e) => setD({ ...d, phone: e.target.value })} /></label>
           <label className="grid gap-1.5"><span className="label">{d.id ? t('PIN جديد (سيبه فاضي لو مش هتغيّره)', 'New PIN (leave blank to keep)') : t('PIN من 4 لـ 8 أرقام', 'PIN, 4 to 8 digits')}</span>
             <input className="input" dir="ltr" inputMode="numeric" autoComplete="new-password" maxLength={8} value={d.pin ?? ''} onChange={(e) => setD({ ...d, pin: e.target.value.replace(/\D/g, '') })} /></label>

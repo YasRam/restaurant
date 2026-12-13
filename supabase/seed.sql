@@ -29,7 +29,8 @@ insert into public.staff (id, name_ar, name_en, role, pin_hash) values
   ('10000000-0000-4000-8000-000000000005', 'أحمد', 'Ahmed', 'waiter',            extensions.crypt('3333', extensions.gen_salt('bf'))),
   ('10000000-0000-4000-8000-000000000006', 'سارة', 'Sara', 'waiter',             extensions.crypt('4444', extensions.gen_salt('bf'))),
   ('10000000-0000-4000-8000-000000000007', 'محمود', 'Mahmoud', 'driver',         extensions.crypt('5555', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000008', 'إسلام', 'Islam', 'driver',           extensions.crypt('6666', extensions.gen_salt('bf')));
+  ('10000000-0000-4000-8000-000000000008', 'إسلام', 'Islam', 'driver',           extensions.crypt('6666', extensions.gen_salt('bf'))),
+  ('10000000-0000-4000-8000-000000000009', 'يوسف', 'Youssef', 'cashier',         extensions.crypt('8888', extensions.gen_salt('bf')));
 
 -- menu: one helper call per dish keeps this readable
 create or replace function pg_temp.dish(p_id uuid, p_cat int, p_key text, p_ar text, p_en text, p_price numeric, p_sort int,

@@ -18,5 +18,6 @@ node tests/e2e/gateway.mjs &             # prints the anon key
 # put VITE_SUPABASE_URL=http://localhost:54321 and that key in .env.local, then:
 npm run build && npx vite preview --port 4173 &
 psql -d sofra -Atc "select code from dining_tables where label=2" > t2code
+psql -d sofra -Atc "select code from dining_tables where label=3" > t3code
 python3 tests/e2e/e2e.py                 # ends with "ERRORS 0"
 ```

@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
 import { api, errorText } from '../lib/api'
@@ -16,8 +14,6 @@ export default function ViewAs() {
   const live = useLive()
   const staff = useStaff()
   const tables = useTables()
-  const nav = useNavigate()
-  const qc = useQueryClient()
   const now = useNow(live.data?.offset ?? 0, 30000)
   const [newAt, setNewAt] = useState<{ code: string; label: number } | null>(null)
   const [name, setName] = useState('')
@@ -25,14 +21,13 @@ export default function ViewAs() {
   if (!snap) return <Loading />
 
   const actAs = async (id: string, to: string) => {
-    try { await api.actAs(id); await qc.invalidateQueries(); nav(to) } catch (e) { toast.error(errorText(e, lang)) }
+    try { await api.actAs(id); location.href = to } catch (e) { toast.error(errorText(e, lang)) }
   }
   const join = async () => {
     if (!newAt) return
     try {
       const r = await api.joinTable(newAt.code, name.trim() || t('زبون تجربة', 'Test guest'))
-      await qc.invalidateQueries({ queryKey: ['live'] })
-      nav(`/o/${r.session_id}?as=${r.guest_id}`)
+      location.href = `/o/${r.session_id}?as=${r.guest_id}`
     } catch (e) { toast.error(errorText(e, lang)) }
   }
   const label = (k: string, no: number, tl: number | null) => k === 'dine' ? `${t('ترابيزة ', 'Table ')}${tl}` : k === 'takeaway' ? `${t('تيك أواي #', 'Takeaway #')}${no}` : `${t('ديليفري #', 'Delivery #')}${no}`
@@ -50,7 +45,7 @@ export default function ViewAs() {
           {staff.data?.filter((p) => p.active && p.role !== 'supervisor').map((p) => (
             <button key={p.id} onClick={() => actAs(p.id, HOME[p.role])} className="card grid justify-items-center gap-1.5 hover:border-herb">
               <Avatar person={p} size={64} /><b>{nm(p)}</b>
-              <span className="text-xs text-mut">{({ owner: t('صاحب المطعم', 'Owner'), chef: t('طباخ', 'Chef'), waiter: t('ويتر', 'Waiter'), driver: t('طيار دليفري', 'Rider'), supervisor: '' } as const)[p.role]}</span>
+              <span className="text-xs text-mut">{({ owner: t('صاحب المطعم', 'Owner'), chef: t('طباخ', 'Chef'), waiter: t('ويتر', 'Waiter'), cashier: t('كاشير', 'Cashier'), driver: t('طيار دليفري', 'Rider'), supervisor: '' } as const)[p.role]}</span>
             </button>
           ))}
         </div>
@@ -64,8 +59,8 @@ export default function ViewAs() {
             <div key={s.id} className="card grid gap-2">
               <div className="flex justify-between items-baseline"><b className="font-display font-normal text-2xl">{label(s.kind, s.order_no, s.table_label)}</b><span className="text-xs text-mut">{ago(s.opened_at, now, lang)} · <span className="num">{money(s.bill.total, lang)}</span></span></div>
               <div className="flex flex-wrap gap-2">{snap.guests.filter((g) => g.session_id === s.id).map((g) => (
-                <Link key={g.id} to={`/o/${s.id}?as=${g.id}`} className="inline-flex items-center gap-1.5 bg-soft border border-line rounded-full ps-1 pe-3 min-h-[36px] text-sm hover:border-herb">
-                  <i className="w-6 h-6 rounded-full bg-herb text-white grid place-items-center not-italic font-bold text-xs">{initial(g.name)}</i>{t('ادخل كـ ', 'Open as ')}{g.name}</Link>
+                <a key={g.id} href={`/o/${s.id}?as=${g.id}`} className="inline-flex items-center gap-1.5 bg-soft border border-line rounded-full ps-1 pe-3 min-h-[36px] text-sm hover:border-herb">
+                  <i className="w-6 h-6 rounded-full bg-herb text-white grid place-items-center not-italic font-bold text-xs">{initial(g.name)}</i>{t('ادخل كـ ', 'Open as ')}{g.name}</a>
               ))}</div>
             </div>
           ))}
@@ -78,7 +73,7 @@ export default function ViewAs() {
           {tables.data?.filter((x) => x.active).map((x) => (
             <button key={x.id} className="btn" onClick={() => setNewAt({ code: x.code, label: x.label })}>{t('على ترابيزة ', 'At table ')}{x.label}</button>
           ))}
-          <Link className="btn btn-pri" to="/">{t('تيك أواي أو ديليفري', 'Takeaway or delivery')}</Link>
+          <a className="btn btn-pri" href="/">{t('تيك أواي أو ديليفري', 'Takeaway or delivery')}</a>
         </div>
       </section>
 

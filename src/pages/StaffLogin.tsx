@@ -1,24 +1,22 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
 import { api, errorText } from '../lib/api'
 import { useStaff } from '../hooks/data'
-import { HOME } from '../components/Shell'
+import { APP_ROLES, HOME, type AppKey } from '../components/Shell'
 import { Avatar, Loading } from '../components/ui'
 import type { Role, StaffPublic } from '../lib/types'
 
-export default function StaffLogin() {
+export default function StaffLogin({ app }: { app: AppKey }) {
   const { t, nm, lang } = useLang()
   const staff = useStaff()
-  const nav = useNavigate()
   const qc = useQueryClient()
   const [who, setWho] = useState<StaffPublic | null>(null)
   const [pin, setPin] = useState('')
   const [busy, setBusy] = useState(false)
   if (staff.isLoading) return <Loading />
-  const role = (r: Role) => ({ owner: t('صاحب المطعم', 'Owner'), supervisor: t('مشرف التجربة', 'Demo supervisor'), chef: t('طباخ', 'Chef'), waiter: t('ويتر', 'Waiter'), driver: t('طيار دليفري', 'Rider') }[r])
+  const role = (r: Role) => ({ owner: t('صاحب المطعم', 'Owner'), supervisor: t('مشرف التجربة', 'Demo supervisor'), chef: t('طباخ', 'Chef'), waiter: t('ويتر', 'Waiter'), cashier: t('كاشير', 'Cashier'), driver: t('طيار دليفري', 'Rider') }[r])
 
   const submit = async (p: string) => {
     if (!who || p.length < 4) return
@@ -27,7 +25,8 @@ export default function StaffLogin() {
       const r = await api.login(who.id, p)
       if (!r.ok) { setPin(''); toast.error(t(`الـ PIN غلط، فاضل ${r.attempts_left} محاولات`, `Wrong PIN, ${r.attempts_left} tries left`)); return }
       await qc.invalidateQueries()
-      nav(HOME[r.role as Role])
+      // land on this app when the role belongs here, otherwise on the person's own app
+      location.href = APP_ROLES[app].includes(r.role as Role) ? (app === 'owner' && r.role === 'supervisor' ? '/owner/view' : `/${app}/`) : HOME[r.role as Role]
     } catch (e) { setPin(''); toast.error(errorText(e, lang)) } finally { setBusy(false) }
   }
   const press = (d: string) => { const p = (pin + d).slice(0, 8); setPin(p); if (p.length === 8) submit(p) }
@@ -36,7 +35,7 @@ export default function StaffLogin() {
     <div>
       <h1 className="text-[40px] mb-4">{t('مين بيدخل؟', 'Who is signing in?')}</h1>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-        {staff.data?.filter((p) => p.active).map((p) => (
+        {staff.data?.filter((p) => p.active && (APP_ROLES[app].includes(p.role) || p.role === 'supervisor')).map((p) => (
           <button key={p.id} onClick={() => setWho(p)} className="card grid justify-items-center gap-1.5 hover:border-herb">
             <Avatar person={p} size={72} /><b>{nm(p)}</b><span className="text-xs text-mut">{role(p.role)}</span>
           </button>
