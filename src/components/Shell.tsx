@@ -61,14 +61,17 @@ export function stepOf(s: Snapshot, sessionId: string) {
 
 function counts(s: Snapshot) {
   const dine = new Set(s.sessions.filter((x) => x.kind === 'dine').map((x) => x.id))
-  const readyFor = (k: string) => s.sessions.filter((x) => x.kind === k && !x.rider_id && stepOf(s, x.id) === 2).length
+  const readyFor = (k: string) => s.sessions.filter((x) => x.kind === k && x.confirmed_at && !x.rider_id && stepOf(s, x.id) === 2).length
+  const toConfirm = s.sessions.filter((x) => x.kind !== 'dine' && !x.confirmed_at && s.items.some((i) => i.session_id === x.id)).length
+  const kitchenMsgs = s.messages.filter((m) => m.answer == null).length
+  const confirmed = new Set(s.sessions.filter((x) => x.confirmed_at).map((x) => x.id))
   const cashier = s.cash_handler === 'cashier'
   const pending = s.payments.filter((p) => p.status === 'pending' && dine.has(p.session_id)).length
   return {
-    kitchen: s.items.filter((i) => i.status === 'queued').length,
+    kitchen: s.items.filter((i) => i.status === 'queued' && confirmed.has(i.session_id)).length,
     floor: s.calls.filter((c) => c.status === 'open').length
-      + s.items.filter((i) => i.status === 'ready' && dine.has(i.session_id)).length + (cashier ? 0 : pending + readyFor('takeaway')),
-    cashier: cashier ? pending + readyFor('takeaway') : 0,
+      + s.items.filter((i) => i.status === 'ready' && dine.has(i.session_id)).length + kitchenMsgs + (cashier ? 0 : pending + readyFor('takeaway') + toConfirm),
+    cashier: cashier ? pending + readyFor('takeaway') + toConfirm : 0,
     delivery: readyFor('delivery'),
     owner: 0,
   }

@@ -7,6 +7,7 @@ import { ago, money } from '../lib/format'
 import { useLive, useMenu, useNow, useStaff } from '../hooks/data'
 import { BillPanel } from '../components/BillPanel'
 import { CashQueue } from '../components/CashQueue'
+import { PendingOrders } from '../components/PendingOrders'
 import { HandCard } from '../components/HandCard'
 import { stepOf } from '../components/Shell'
 import { Avatar, Badge, Loading, Sheet } from '../components/ui'
@@ -32,7 +33,7 @@ export default function Cashier() {
   const dine = snap.sessions.filter((s) => s.kind === 'dine')
   const wanting = dine.filter((s) => s.bill_requested || s.fully_paid || snap.payments.some((p) => p.session_id === s.id && p.status === 'pending'))
   const otherOpen = dine.filter((s) => !wanting.includes(s) && s.bill.total > 0)
-  const takes = snap.sessions.filter((s) => s.kind === 'takeaway' && stepOf(snap, s.id) >= 0).sort((a, b) => stepOf(snap, b.id) - stepOf(snap, a.id))
+  const takes = snap.sessions.filter((s) => s.kind === 'takeaway' && s.confirmed_at && stepOf(snap, s.id) >= 0).sort((a, b) => stepOf(snap, b.id) - stepOf(snap, a.id))
   const riders = (staff.data ?? []).filter((p) => p.role === 'driver' && (snap.debts[p.id] ?? 0) > 0)
   const current = dine.find((s) => s.id === open)
 
@@ -53,6 +54,7 @@ export default function Cashier() {
             </article>
           )) : <p className="text-sm text-mut">—</p>}
         </section>
+        <PendingOrders snap={snap} menu={menu.data!} now={now} run={run} />
         <CashQueue snap={snap} run={run} />
         <section className="col"><h2 className="text-2xl flex justify-between">{t('تيك أواي', 'Takeaway')}<Badge n={takes.filter((s) => stepOf(snap, s.id) === 2).length} /></h2>
           {takes.length ? takes.map((s) => <HandCard key={s.id} s={s} snap={snap} menu={menu.data!} now={now} run={run} as="cashier" />) : <p className="text-sm text-mut">—</p>}

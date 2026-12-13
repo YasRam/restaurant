@@ -20,7 +20,7 @@ export default function Delivery() {
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     try { await fn(); if (ok) toast.success(ok); await qc.invalidateQueries({ queryKey: ['live'] }) } catch (e) { toast.error(errorText(e, lang)) }
   }
-  const all = snap.sessions.filter((s) => s.kind === 'delivery' && stepOf(snap, s.id) >= 0)
+  const all = snap.sessions.filter((s) => s.kind === 'delivery' && s.confirmed_at && stepOf(snap, s.id) >= 0)
   const ready = all.filter((s) => stepOf(snap, s.id) === 2)
   const mine = all.filter((s) => s.rider_id === me)
   const cooking = all.filter((s) => stepOf(snap, s.id) < 2)

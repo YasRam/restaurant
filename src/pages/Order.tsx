@@ -10,7 +10,7 @@ import { useCart, useLive, useMenu, useNow, useStaff } from '../hooks/data'
 import { stepOf } from '../components/Shell'
 import { DishSheet, MenuBrowser, lineText } from '../components/MenuBrowser'
 import { Avatar, Bar, DishPhoto, Empty, Loading, Seg, Sheet, Stars, StatusPill } from '../components/ui'
-import type { Guest, KitchenMessage, Menu, MenuItem, Session, Snapshot } from '../lib/types'
+import type { Guest, Menu, MenuItem, Session, Snapshot } from '../lib/types'
 
 type Tab = 'menu' | 'orders' | 'bill'
 
@@ -47,7 +47,6 @@ export default function Order() {
 
   if (s.status !== 'open') return <Thanks s={s} me={me} snap={snap} menu={m} />
 
-  const pending = snap.messages.filter((x) => x.session_id === s.id && x.answer == null)
   const dine = s.kind === 'dine'
   const cartTotal = cart.lines.reduce((a, l) => {
     const it = m.byId[l.item_id]
@@ -60,13 +59,12 @@ export default function Order() {
       <Header s={s} guests={guests} me={me} snap={snap} now={now} menu={m} />
       <div className="mt-3"><Seg value={tab} onChange={setTab} options={[
         ['menu', t('المنيو', 'Menu')],
-        ['orders', <span key="o">{dine ? t('طلبات الترابيزة', 'Table orders') : t('طلبي', 'My order')}{pending.length > 0 && <span className="inline-grid place-items-center min-w-5 h-5 px-1.5 rounded-full text-xs text-white bg-tom ms-1.5">{pending.length}</span>}</span>],
+        ['orders', <span key="o">{dine ? t('طلبات الترابيزة', 'Table orders') : t('طلبي', 'My order')}</span>],
         ['bill', dine ? t('الحساب', 'Bill') : t('الدفع', 'Payment')],
       ]} /></div>
-      {tab !== 'orders' && pending.length > 0 && <div className="grid gap-2 mt-3">{pending.map((x) => <MessageCard key={x.id} m={x} snap={snap} menu={m} onAnswer={(i) => run(() => api.answer(me.id, x.id, i))} />)}</div>}
 
       {tab === 'menu' && <MenuBrowser menu={m} onPick={setPick} />}
-      {tab === 'orders' && <Orders s={s} snap={snap} menu={m} guests={guests} me={me} now={now} onAnswer={(mid, i) => run(() => api.answer(me.id, mid, i))} />}
+      {tab === 'orders' && <Orders s={s} snap={snap} menu={m} guests={guests} me={me} now={now} />}
       {tab === 'bill' && <BillTab s={s} snap={snap} menu={m} guests={guests} me={me} run={run} />}
 
       <DishSheet item={pick} menu={m} others={guests.filter((g) => g.id !== me.id)} onClose={() => setPick(null)}
@@ -144,11 +142,16 @@ function Header({ s, guests, me, snap, now, menu }: { s: Session; guests: Guest[
               </div>
             ))}
           </div>
+          {!s.confirmed_at ? (
+            <div className="rounded-xl border-[1.5px] border-sun bg-sun/15 p-3 mt-3 text-sm"><b>{t('مستنيين المطعم يأكد الأوردر', 'Waiting for the restaurant to confirm')}</b>
+              <p>{t('ممكن حد من المطعم يكلمك على الرقم ده. أول ما يتأكد، المطبخ هيبدأ.', 'The restaurant may call you on this number. The kitchen starts once it is confirmed.')}</p></div>
+          ) : (
           <div className="flex justify-between items-center mt-3 text-sm">
             <b>{s.kind === 'delivery' ? (s.rider_id ? t('الطيار في الطريق ليك', 'Your rider is on the way') : t('هيوصلك خلال', 'Arrives in'))
               : step === 2 ? t('الأوردر جاهز، تعالى استلمه', 'Ready to pick up') : t('هيبقى جاهز خلال', 'Ready in')}</b>
             {!(s.kind === 'takeaway' && step === 2) && <span className="num">~{minutes(Math.ceil(left), lang)}</span>}
           </div>
+          )}
           {rider && <div className="flex items-center gap-2 mt-2 text-sm"><Avatar person={rider} size={34} /><b>{nm(rider)}</b></div>}
         </div>
       )}
@@ -156,30 +159,13 @@ function Header({ s, guests, me, snap, now, menu }: { s: Session; guests: Guest[
   )
 }
 
-function MessageCard({ m, snap, menu, onAnswer }: { m: KitchenMessage; snap: Snapshot; menu: Menu; onAnswer: (i: number) => void }) {
-  const { t, nm } = useLang()
-  const staff = useStaff()
-  const chef = staff.data?.find((p) => p.id === m.chef_id)
-  const oi = snap.items.find((i) => i.id === m.order_item_id)
-  return (
-    <div className="rounded-2xl border-[1.5px] border-sun bg-sun/15 p-3 grid gap-2">
-      <div className="flex items-center gap-2"><Avatar person={chef} size={34} /><b>{chef ? nm(chef) : t('المطبخ', 'Kitchen')}</b>
-        {oi && <span className="text-xs text-mut">{t('بخصوص ', 'about ')}{nm(menu.byId[oi.item_id])}</span>}</div>
-      <p>{m.body}</p>
-      <div className="flex flex-wrap gap-2">{m.options.map((o, i) => <button key={i} className={`btn btn-sm ${i ? '' : 'btn-pri'}`} onClick={() => onAnswer(i)}>{nm(o)}</button>)}</div>
-    </div>
-  )
-}
-
-function Orders({ s, snap, menu, guests, me, now, onAnswer }: { s: Session; snap: Snapshot; menu: Menu; guests: Guest[]; me: Guest; now: number; onAnswer: (mid: string, i: number) => void }) {
+function Orders({ s, snap, menu, guests, me, now }: { s: Session; snap: Snapshot; menu: Menu; guests: Guest[]; me: Guest; now: number }) {
   const { t, nm, lang } = useLang()
   const staff = useStaff()
   const its = snap.items.filter((i) => i.session_id === s.id)
-  const pending = snap.messages.filter((x) => x.session_id === s.id && x.answer == null)
   if (!its.length) return <div className="mt-4"><Empty title={t('لسه مفيش طلبات', 'No orders yet')} hint={t('اختار من المنيو وابعت الطلب للمطبخ.', 'Pick from the menu and send it.')} /></div>
   return (
     <div className="grid gap-3 mt-4">
-      {pending.map((x) => <MessageCard key={x.id} m={x} snap={snap} menu={menu} onAnswer={(i) => onAnswer(x.id, i)} />)}
       {guests.map((g) => {
         const mine = its.filter((i) => i.guest_id === g.id)
         if (!mine.length) return null
@@ -271,11 +257,18 @@ function BillTab({ s, snap, menu, guests, me, run }: { s: Session; snap: Snapsho
   const lines = snap.items.filter((i) => i.session_id === s.id && i.status !== 'cancelled')
   if (!lines.length) return <div className="mt-4"><Empty title={t('مفيش حساب لسه', 'Nothing to pay yet')} /></div>
   const pays = snap.payments.filter((p) => p.session_id === s.id)
-  const paid = (g: string | null) => pays.find((p) => p.status === 'paid' && (p.guest_id == null || p.guest_id === g))
-  const pend = (g: string | null) => pays.find((p) => p.status === 'pending' && (p.guest_id === g || p.guest_id == null))
   const whole = s.split_mode === 'together'
-  const due = whole ? b.total - pays.filter((p) => p.status === 'paid').reduce((a, p) => a + p.amount, 0) : (b.guests[me.id]?.share ?? 0)
-  const mePaid = whole ? s.fully_paid : !!paid(me.id)
+  const guestPaid = (g: string) => pays.filter((p) => p.status === 'paid' && p.guest_id === g).reduce((a, p) => a + p.amount, 0)
+  const owed = (g: string) => Math.max(0, (b.guests[g]?.share ?? 0) - guestPaid(g))
+  // paid means the whole share is in, not that a payment exists (more food can be ordered after paying)
+  const paid = (g: string | null) => {
+    const done = whole || g == null ? s.fully_paid : owed(g) <= 0.009
+    return done ? [...pays].reverse().find((p) => p.status === 'paid' && (p.guest_id == null || p.guest_id === g)) : undefined
+  }
+  const pend = (g: string | null) => pays.find((p) => p.status === 'pending' && (p.guest_id === g || p.guest_id == null))
+  const due = whole ? Math.max(0, b.total - s.paid_total) : owed(me.id)
+  const mePaid = whole ? s.fully_paid : (b.guests[me.id]?.share ?? 0) > 0.009 && due <= 0.009
+  const online = snap.online_payments
   const dine = s.kind === 'dine'
   const started = pays.length > 0
 
@@ -310,24 +303,24 @@ function BillTab({ s, snap, menu, guests, me, run }: { s: Session; snap: Snapsho
               const sh = b.guests[g.id]?.share ?? 0
               const p = paid(g.id)
               return <tr key={g.id} className="border-t border-line"><td className="py-2">{g.name}{g.id === me.id && <span className="text-mut text-xs"> ({t('إنت', 'you')})</span>}</td>
-                <td className="text-end num">{money(b.guests[g.id]?.sub ?? 0, lang)}</td><td className="text-end num font-bold">{money(sh, lang)}</td>
+                <td className="text-end num">{money(b.guests[g.id]?.sub ?? 0, lang)}</td><td className="text-end num font-bold">{money(owed(g.id) > 0.009 && owed(g.id) < sh - 0.009 ? owed(g.id) : sh, lang)}</td>
                 <td className="ps-2">{sh < 0.01 ? '—' : p ? <span className="pill bg-herb-soft text-herb">{t('دفع', 'Paid')} · {p.method === 'cash' ? t('كاش', 'cash') : t('أونلاين', 'online')}</span>
                   : pend(g.id) ? <span className="pill bg-sun/30">{(snap.cash_handler === 'cashier' ? t('كاش مستني الكاشير', 'Cash pending') : t('كاش مستني الويتر', 'Cash pending'))}</span> : <span className="pill bg-soft text-mut">{t('لسه', 'Unpaid')}</span>}</td></tr>
             })}</tbody></table>
         </div>
       )}
-      {s.fully_paid ? <Note title={t('الحساب اتدفع كله، شكراً!', 'All paid, thank you!')} sub={dine ? t('الويتر هيقفل الترابيزة.', 'The waiter will close the table.') : undefined} />
+      {s.fully_paid ? <Note title={t('الحساب اتدفع كله، شكراً!', 'All paid, thank you!')} sub={dine ? t('الترابيزة هتتقفل لوحدها أول ما الأكل كله يوصلكم.', 'The table closes by itself once all your food has arrived.') : undefined} />
         : mePaid ? <Note title={t('إنت دفعت نصيبك', 'You paid your share')} sub={t('مستنيين الباقي.', 'Waiting for the others.')} />
         : pend(whole ? null : me.id) ? (
           <div className="rounded-2xl border-[1.5px] border-sun bg-sun/15 p-3 grid gap-2">
             <b>{dine ? (snap.cash_handler === 'cashier' ? t('ادفع للكاشير', 'Pay at the cashier') : t('مستنيين الويتر يستلم الكاش', 'Waiting for the waiter to collect')) : s.kind === 'delivery' ? t('هتدفع كاش للطيار', 'Cash to the rider') : t('هتدفع كاش عند الاستلام', 'Cash at pickup')}: <span className="num">{money(pend(whole ? null : me.id)!.amount, lang)}</span></b>
-            <button className="btn btn-sm btn-pri justify-self-start" onClick={() => setPayOpen(true)}>{t('ادفع أونلاين بدل الكاش', 'Pay online instead')}</button>
+            {online && <button className="btn btn-sm btn-pri justify-self-start" onClick={() => setPayOpen(true)}>{t('ادفع أونلاين بدل الكاش', 'Pay online instead')}</button>}
           </div>
         ) : due > 0.009 && (
           <div className="card grid gap-3">
             <div className="flex justify-between items-center"><span className="label">{whole ? t('المطلوب', 'Amount due') : t('نصيبك', 'Your share')}</span><span className="font-display text-3xl num">{money(due, lang)}</span></div>
             <div className="flex gap-2">
-              <button className="btn btn-pri flex-1" onClick={() => setPayOpen(true)}>{t('ادفع من الموبايل', 'Pay on phone')}</button>
+              {online && <button className="btn btn-pri flex-1" onClick={() => setPayOpen(true)}>{t('ادفع من الموبايل', 'Pay on phone')}</button>}
               <button className="btn flex-1" onClick={() => run(() => api.requestCash(me.id, whole), dine ? (snap.cash_handler === 'cashier' ? t('الكاشير عنده حسابك', 'The cashier has your bill') : t('الويتر جاي يستلم الكاش', 'A waiter is coming for the cash')) : undefined)}>
                 {dine ? (snap.cash_handler === 'cashier' ? t('كاش للكاشير', 'Cash at the cashier') : t('كاش للويتر', 'Cash to waiter')) : s.kind === 'delivery' ? t('كاش للطيار', 'Cash to rider') : t('كاش عند الاستلام', 'Cash at pickup')}</button>
             </div>
@@ -380,9 +373,10 @@ function RateCard({ sessionId, me, snap, menu }: { sessionId: string; me: Guest;
     s?.rider_id ?? null,
   ].filter(Boolean) as string[])
   if (done) return <Note title={t('وصلنا تقييمك، شكراً', 'Thanks for your rating')} />
-  const people = (staff.data ?? []).filter((p) => p.active && ['chef', 'waiter', 'driver'].includes(p.role))
+  // the owner chooses which roles guests may rate
+  const people = (staff.data ?? []).filter((p) => p.active && snap.rate_roles.includes(p.role))
     .sort((a, b) => Number(involved.has(b.id)) - Number(involved.has(a.id)))
-  const role = (r: string) => (r === 'chef' ? t('طباخ', 'Chef') : r === 'waiter' ? t('ويتر', 'Waiter') : t('طيار دليفري', 'Rider'))
+  const role = (r: string) => (r === 'chef' ? t('طباخ', 'Chef') : r === 'waiter' ? t('ويتر', 'Waiter') : r === 'cashier' ? t('كاشير', 'Cashier') : t('طيار دليفري', 'Rider'))
   const send = async () => {
     if (!Object.keys(food).length && !Object.keys(ppl).length) return toast(t('اختار نجوم الأول', 'Pick some stars first'))
     try { await api.rate(me.id, food, ppl); localStorage.setItem(key, '1'); setDone(true); toast.success(t('شكراً على تقييمك', 'Thanks for rating')) }
@@ -392,7 +386,7 @@ function RateCard({ sessionId, me, snap, menu }: { sessionId: string; me: Guest;
     <div className="card grid gap-3">
       <h2 className="text-[26px]">{t('قيّم تجربتك', 'Rate your visit')}</h2>
       <div>{items.map((id) => <div key={id} className="flex justify-between items-center border-b border-line py-1"><span>{nm(menu.byId[id])}</span><Stars value={food[id] ?? 0} onChange={(n) => setFood({ ...food, [id]: n })} label={nm(menu.byId[id])} /></div>)}</div>
-      <p className="label">{t('مين خدمك؟ اختار من الصور أو بالاسم', 'Who served you? Pick by photo or name')}</p>
+      {people.length > 0 && <p className="label">{t('مين خدمك؟ اختار من الصور أو بالاسم', 'Who served you? Pick by photo or name')}</p>}
       <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
         {people.map((p) => (
           <div key={p.id} className={`rounded-2xl bg-soft p-3 grid justify-items-center text-center gap-1 border-2 ${involved.has(p.id) ? 'border-herb' : 'border-transparent'}`}>

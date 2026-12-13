@@ -40,10 +40,15 @@ async def main():
         await ch.screenshot(path=SHOTS+'k1.png', full_page=True)
         n=await ch.get_by_role('button', name='ابدأ').count(); print('chef queue start buttons', n)
         await ch.get_by_role('button', name='ابدأ').first.click(); await ch.wait_for_timeout(800)
-        await ch.get_by_role('button', name='رسالة للزبون').first.click(); await ch.get_by_role('button', name=re.compile('تحبوه حار')).click(); await ch.wait_for_timeout(800)
+        await ch.get_by_role('button', name='رسالة للويتر').first.click(); await ch.get_by_role('button', name=re.compile('تحبوه حار')).click(); await ch.wait_for_timeout(800)
         await ch.screenshot(path=SHOTS+'k2.png', full_page=True)
-        # customer answers
-        await cu.reload(); await cu.wait_for_timeout(1500); await cu.get_by_role('button', name='حار').first.click(); await cu.wait_for_timeout(800)
+        # the waiter asks the guest and answers the kitchen
+        wc,wa=await ctx(b)
+        await staff_login(wa, 'floor', 'أحمد', '3333'); await wa.wait_for_url(re.compile('/floor/')); await wa.wait_for_timeout(1000)
+        await wa.screenshot(path=SHOTS+'w0_kitchen_msg.png', full_page=True)
+        await wa.get_by_role('button', name='حار', exact=True).first.click(); await wa.wait_for_timeout(800)
+        await ch.reload(); await ch.wait_for_timeout(1000); print('chef sees waiter reply', await ch.get_by_text('رد الويتر').count())
+        print('customer sees no kitchen message', await cu.get_by_text('تحبوه حار').count())
         # chef finishes all my items
         for _ in range(8):
             if await ch.get_by_role('button', name='ابدأ').count()==0: break
@@ -52,22 +57,23 @@ async def main():
             if await ch.get_by_role('button', name='خلص', exact=True).count()==0: break
             await ch.get_by_role('button', name='خلص', exact=True).first.click(); await ch.wait_for_timeout(500)
         # ---- waiter
-        wc,wa=await ctx(b)
-        await staff_login(wa, 'floor', 'أحمد', '3333'); await wa.wait_for_url(re.compile('/floor/')); await wa.wait_for_timeout(800)
+        await wa.reload(); await wa.wait_for_timeout(1000)
         await wa.screenshot(path=SHOTS+'w1.png', full_page=True)
         await wa.get_by_role('button', name='أنا رايح').first.click(); await wa.wait_for_timeout(500)
         while await wa.get_by_role('button', name='اتقدّم', exact=True).count():
             await wa.get_by_role('button', name='اتقدّم', exact=True).first.click(); await wa.wait_for_timeout(500)
-        # customer pays online
+        # online payment is off: the customer asks to pay cash
         await cu.reload(); await cu.wait_for_timeout(1200); await cu.get_by_role('button', name='الحساب', exact=True).first.click(); await cu.wait_for_timeout(500)
         await cu.screenshot(path=SHOTS+'c5_bill.png', full_page=True)
-        await cu.get_by_role('button', name='ادفع من الموبايل').click(); await cu.get_by_role('button', name=re.compile(r'^ادفع \d')).click(); await cu.wait_for_timeout(1500)
-        await cu.screenshot(path=SHOTS+'c6_paid.png', full_page=True)
-        # waiter closes table 2
+        print('online pay button hidden', await cu.get_by_role('button', name='ادفع من الموبايل').count()==0)
+        await cu.get_by_role('button', name='كاش للويتر').click(); await cu.wait_for_timeout(1000)
+        # waiter edits nothing served, collects cash; the table closes itself and gets a new code
         await wa.reload(); await wa.wait_for_timeout(1200)
         await wa.locator('button', has=wa.locator('b', has_text=re.compile('^2$'))).first.click(); await wa.wait_for_timeout(500)
         await wa.screenshot(path=SHOTS+'w2_table.png')
-        await wa.get_by_role('button', name='اقفل الترابيزة').click(); await wa.wait_for_timeout(1200)
+        await wa.get_by_role('button', name='حصّلت كاش').first.click(); await wa.wait_for_timeout(1500)
+        await wa.screenshot(path=SHOTS+'w3_new_qr.png')
+        new_code = await wa.locator('code').first.inner_text(); print('new table code', new_code != T2)
         await cu.reload(); await cu.wait_for_timeout(1500); await cu.screenshot(path=SHOTS+'c7_thanks.png', full_page=True)
         print('thanks shown', await cu.get_by_text('شكراً لزيارتكم').count())
         # ---- delivery customer
@@ -79,6 +85,10 @@ async def main():
         await dcu.get_by_role('button', name=re.compile('^السلة')).click(); await dcu.get_by_role('button', name='ابعت للمطبخ').click(); await dcu.wait_for_timeout(1200)
         await dcu.get_by_role('button', name='الدفع', exact=True).click(); await dcu.get_by_role('button', name='كاش للطيار').click(); await dcu.wait_for_timeout(1000)
         await dcu.screenshot(path=SHOTS+'d1_customer.png', full_page=True)
+        await ch.reload(); await ch.wait_for_timeout(1000); print('kitchen hides unconfirmed', await ch.get_by_text('هالة').count()==0)
+        await wa.keyboard.press('Escape'); await wa.goto(BASE+'/floor/'); await wa.wait_for_timeout(1200)
+        await wa.screenshot(path=SHOTS+'w4_confirm.png', full_page=True)
+        await wa.get_by_role('button', name='اتأكد، ابعته للمطبخ').first.click(); await wa.wait_for_timeout(1000)
         await ch.reload(); await ch.wait_for_timeout(1200)
         for _ in range(8):
             if await ch.get_by_role('button', name='ابدأ').count()==0: break
@@ -120,12 +130,14 @@ async def main():
         await ow.get_by_role('button', name='+ مكون').click(); await ow.locator('input:not([type])').last.fill('رز')
         await ow.screenshot(path=SHOTS+'o2_editor.png'); await ow.get_by_role('button', name='احفظ الأكلة').click(); await ow.wait_for_timeout(1000)
         print('new dish listed', await ow.get_by_text('فتة باللحمة').count())
-        await ow.get_by_role('link', name='الفريق').click(); await ow.wait_for_timeout(800)
+        await ow.get_by_role('link', name='الفريق', exact=True).click(); await ow.wait_for_timeout(800)
         await ow.get_by_role('button', name='عامل جديد').click(); await ow.get_by_label('الاسم بالعربي').fill('ياسمين'); await ow.get_by_label('PIN من 4 لـ 8 أرقام').fill('7777')
         await ow.get_by_role('button', name='احفظ', exact=True).click(); await ow.wait_for_timeout(1000)
         await ow.screenshot(path=SHOTS+'o3_team.png', full_page=True)
         await ow.get_by_role('link', name='الترابيزات').click(); await ow.wait_for_timeout(1000); await ow.screenshot(path=SHOTS+'o4_tables.png')
         await ow.get_by_role('link', name='الإعدادات').click(); await ow.wait_for_timeout(800); await ow.screenshot(path=SHOTS+'o5_settings.png', full_page=True)
+        await ow.get_by_role('link', name='تقرير الفريق').click(); await ow.wait_for_timeout(1200); await ow.screenshot(path=SHOTS+'o6_report.png', full_page=True)
+        print('report cards', await ow.locator('article.card').count())
         # new staff can log in
         nc,nw=await ctx(b,390,844,True)
         await staff_login(nw, 'floor', 'ياسمين', '7777'); print('new waiter at', nw.url)
@@ -155,6 +167,10 @@ async def main():
         await tu.wait_for_url(re.compile('/o/')); await tu.wait_for_timeout(1000)
         await tu.get_by_role('button', name=re.compile('عصير مانجو')).first.click(); await tu.get_by_role('button', name=re.compile('ضيف للسلة')).click()
         await tu.get_by_role('button', name=re.compile('^السلة')).click(); await tu.get_by_role('button', name='ابعت للمطبخ').click(); await tu.wait_for_timeout(1000)
+        await tu.screenshot(path=SHOTS+'t1_wait_confirm.png', full_page=True)
+        kc2,ca=await ctx(b)
+        await staff_login(ca, 'cashier', 'يوسف', '8888'); await ca.wait_for_url(re.compile('/cashier/')); await ca.wait_for_timeout(1200)
+        await ca.get_by_role('button', name='اتأكد، ابعته للمطبخ').first.click(); await ca.wait_for_timeout(1000)
         await ch.goto(BASE+'/kitchen/'); await ch.wait_for_timeout(1200)
         print('kitchen note shown', await ch.get_by_text('عيد ميلاد').count())
         for _ in range(8):
@@ -163,8 +179,7 @@ async def main():
         for _ in range(12):
             if await ch.get_by_role('button', name='خلص', exact=True).count()==0: break
             await ch.get_by_role('button', name='خلص', exact=True).first.click(); await ch.wait_for_timeout(400)
-        kc2,ca=await ctx(b)
-        await staff_login(ca, 'cashier', 'يوسف', '8888'); await ca.wait_for_url(re.compile('/cashier/')); await ca.wait_for_timeout(1200)
+        await ca.reload(); await ca.wait_for_timeout(1200)
         await ca.screenshot(path=SHOTS+'x2_cashier.png', full_page=True)
         wa_link = await ca.locator('a', has_text='واتساب').first.get_attribute('href'); print('whatsapp', wa_link[:60])
         await ca.get_by_role('button', name=re.compile('واتسلّم')).first.click(); await ca.wait_for_timeout(800)

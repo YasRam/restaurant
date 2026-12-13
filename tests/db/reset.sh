@@ -7,5 +7,6 @@ psql -q -c "drop database if exists sofra with (force)" -c "create database sofr
 $P -d sofra -f tests/db/shim.sql
 for f in supabase/migrations/*.sql; do $P -d sofra -f "$f"; done
 $P -d sofra -f supabase/seed.sql
+$P -d sofra -f supabase/demo_staff.sql
 [ "$1" = "demo" ] && $P -d sofra -f supabase/demo_history.sql
 echo "reset ok"

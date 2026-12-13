@@ -1,5 +1,4 @@
 -- Sofra: starting data (sample restaurant). Safe to edit or delete from the owner screens later.
--- Demo PINs are listed in README.md. Change them from the owner's Team screen before going live.
 
 insert into public.settings (id, restaurant_name, vat_pct, service_pct, max_devices)
 values (1, 'سُفرة', 14, 12, 5) on conflict (id) do nothing;
@@ -20,17 +19,9 @@ insert into public.categories (id, name_ar, name_en, course, sort) values
   (3, 'أطباق رئيسية', 'Mains', 3, 3), (4, 'حلويات', 'Desserts', 4, 4);
 select setval('public.categories_id_seq', 4);
 
--- staff (PINs hashed with bcrypt)
-insert into public.staff (id, name_ar, name_en, role, pin_hash) values
-  ('10000000-0000-4000-8000-000000000001', 'أ. حسام', 'Mr. Hossam', 'owner',      extensions.crypt('123456', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000002', 'مشرف التجربة', 'Demo supervisor', 'supervisor', extensions.crypt('9999', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000003', 'شيف كريم', 'Chef Karim', 'chef',      extensions.crypt('1111', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000004', 'شيف منى', 'Chef Mona', 'chef',        extensions.crypt('2222', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000005', 'أحمد', 'Ahmed', 'waiter',            extensions.crypt('3333', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000006', 'سارة', 'Sara', 'waiter',             extensions.crypt('4444', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000007', 'محمود', 'Mahmoud', 'driver',         extensions.crypt('5555', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000008', 'إسلام', 'Islam', 'driver',           extensions.crypt('6666', extensions.gen_salt('bf'))),
-  ('10000000-0000-4000-8000-000000000009', 'يوسف', 'Youssef', 'cashier',         extensions.crypt('8888', extensions.gen_salt('bf')));
+-- staff: none here on purpose. Create the owner once from the SQL editor:
+--   select public.bootstrap_owner('اسمك', 'PIN من 6 لـ 8 أرقام');
+-- then add everyone else from the owner app (Team screen), each with their own PIN.
 
 -- menu: one helper call per dish keeps this readable
 create or replace function pg_temp.dish(p_id uuid, p_cat int, p_key text, p_ar text, p_en text, p_price numeric, p_sort int,

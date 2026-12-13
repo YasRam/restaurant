@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '../lib/api'
 import { useLang } from '../lib/i18n'
 import { money, minutes } from '../lib/format'
 import { mediaUrl } from '../lib/supabase'
@@ -10,8 +12,32 @@ export function MenuBrowser({ menu, onPick }: { menu: Menu; onPick: (item: MenuI
   const cats = menu.categories.filter((c) => c.active && menu.items.some((i) => i.category_id === c.id && i.active))
   const [cat, setCat] = useState<number>(cats[0]?.id ?? 0)
   const items = menu.items.filter((i) => i.category_id === cat && i.active)
+  // what other guests order most and rate best, from the last weeks
+  const hl = useQuery({ queryKey: ['highlights'], queryFn: api.highlights, staleTime: 10 * 60_000 })
+  const popular = new Set(hl.data?.popular ?? [])
+  const rating = (id: string) => hl.data?.ratings[id]
+  const strip = (title: string, ids: string[]) => {
+    const list = ids.map((id) => menu.byId[id]).filter((m) => m && m.active && m.available)
+    if (!list.length) return null
+    return (
+      <section className="mt-3">
+        <h2 className="text-xl mb-2">{title}</h2>
+        <div className="flex gap-2.5 overflow-x-auto pb-1 -mx-1 px-1">
+          {list.map((m) => (
+            <button key={m.id} onClick={() => onPick(m)} className="shrink-0 w-36 text-start card p-2 grid gap-1 hover:border-mut">
+              <DishPhoto path={m.photo_path} />
+              <b className="text-sm leading-snug">{nm(m)}</b>
+              <span className="text-xs text-mut num">{money(m.price, lang)}{rating(m.id) && ` · ★ ${rating(m.id)!.avg}`}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+    )
+  }
   return (
     <div>
+      {strip(t('الأكثر طلباً', 'Most ordered'), hl.data?.popular ?? [])}
+      {strip(t('الأعلى تقييماً', 'Top rated'), hl.data?.top_rated ?? [])}
       <div className="flex gap-2 overflow-x-auto py-3 -mx-1 px-1">
         {cats.map((c) => (
           <button key={c.id} onClick={() => setCat(c.id)} aria-pressed={cat === c.id}
@@ -33,6 +59,8 @@ export function MenuBrowser({ menu, onPick }: { menu: Menu; onPick: (item: MenuI
               <div className="flex flex-wrap gap-x-3 text-[13px] text-mut mt-0.5">
                 <span className="num">{t('التحضير', 'Prep')} {minutes(m.prep, lang)}</span>
                 <span className="num">{t('ضريبة', 'VAT')} {money(m.price * (m.vat_pct ?? menu.settings.vat_pct) / 100, lang)}</span>
+                {rating(m.id) && <span className="num">★ {rating(m.id)!.avg}</span>}
+                {popular.has(m.id) && <span className="pill bg-sun/30 text-ink">{t('الأكثر طلباً', 'Popular')}</span>}
                 {!m.available && <span className="text-tom font-semibold">{t('خلص النهارده', 'Sold out')}</span>}
               </div>
               <p className="text-[13px] text-mut mt-1">{m.ingredients.map((i) => nm(i)).join(t('، ', ', '))}</p>

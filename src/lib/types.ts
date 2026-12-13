@@ -8,6 +8,7 @@ export interface Named { name_ar: string; name_en: string }
 
 export interface Settings {
   id: 1; restaurant_name: string; vat_pct: number; service_pct: number; max_devices: number; currency: string; timezone: string; cash_handler: 'waiter' | 'cashier'
+  online_payments: boolean; rate_roles: Role[]; max_open_orders: number
 }
 export interface Zone extends Named { id: number; fee: number; drive_min: number; sort: number; active: boolean }
 export interface Category extends Named { id: number; course: number; sort: number; active: boolean }
@@ -35,14 +36,14 @@ export interface Session {
   bill_requested: boolean; customer_name: string | null; customer_phone: string | null; address: string | null
   zone_id: number | null; zone_fee: number | null; drive_min: number | null; pickup_offset: number
   rider_id: string | null; out_at: string | null; opened_at: string; closed_at: string | null; total: number | null
-  bill: Bill; fully_paid: boolean
+  confirmed_at: string | null; bill: Bill; fully_paid: boolean; paid_total: number
 }
 export interface Guest { id: string; session_id: string; name: string; mine: boolean; by_staff: boolean }
 export interface OrderItem {
   id: string; session_id: string; guest_id: string; item_id: string; qty: number; unit_price: number; vat_pct: number
   modifier_ids: number[]; removed_ids: number[]; note: string | null; course: number; course_mode: 'together' | 'courses'
   status: ItemStatus; chef_id: string | null; auto_stages: boolean; stage_index: number; stage_started_at: string | null
-  accepted_at: string | null; ready_at: string | null; ordered_by_staff: string | null; created_at: string
+  accepted_at: string | null; ready_at: string | null; ordered_by_staff: string | null; served_by: string | null; created_at: string
 }
 export interface Share { order_item_id: string; guest_id: string }
 export interface KitchenMessage {
@@ -60,7 +61,7 @@ export interface Payment {
 export interface Me { user_id: string | null; real_staff_id: string | null; staff_id: string | null; role: Role | null; real_role: Role | null }
 
 export interface Snapshot {
-  now: string; cash_handler: 'waiter' | 'cashier'; me: Me; sessions: Session[]; guests: Guest[]; items: OrderItem[]; shares: Share[]
+  now: string; cash_handler: 'waiter' | 'cashier'; online_payments: boolean; rate_roles: Role[]; me: Me; sessions: Session[]; guests: Guest[]; items: OrderItem[]; shares: Share[]
   messages: KitchenMessage[]; calls: WaiterCall[]; payments: Payment[]; queue: Record<string, number>
   cooking: number; chefs_on: number; chef_auto: boolean; debts: Record<string, number>
 }

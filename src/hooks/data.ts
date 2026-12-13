@@ -96,7 +96,7 @@ function normalize(s: Snapshot): Snapshot {
   return {
     ...s,
     sessions: s.sessions.map((x) => ({
-      ...x, zone_fee: x.zone_fee == null ? null : num(x.zone_fee),
+      ...x, zone_fee: x.zone_fee == null ? null : num(x.zone_fee), paid_total: num(x.paid_total),
       bill: {
         ...x.bill, subtotal: num(x.bill.subtotal), vat: num(x.bill.vat), service: num(x.bill.service), fee: num(x.bill.fee), total: num(x.bill.total),
         guests: Object.fromEntries(Object.entries(x.bill.guests ?? {}).map(([k, v]) => [k, { sub: num(v.sub), share: num(v.share) }])),

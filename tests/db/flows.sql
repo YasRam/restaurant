@@ -19,6 +19,7 @@ exception when others then
   if p_msg is not null and sqlerrm not like '%'||p_msg||'%' then raise exception 'wrong error for %: got %', p_sql, sqlerrm; end if;
   return 'ok-fail: '||sqlerrm; end $$;
 grant execute on function public.t_expect_fail(text,text) to authenticated;
+update settings set online_payments = true;
 select code as t2code from dining_tables where label=2 \gset
 select code as t5code from dining_tables where label=5 \gset
 
@@ -65,10 +66,14 @@ select send_message(:'oi_grill','الكفتة خلصت، ينفع كباب؟','[
 select next_stage(:'oi_grill');
 select 'grill stage '||stage_index||' '||status||' auto '||auto_stages from order_items where id=:'oi_grill';
 select t_expect_fail('select ack_call(gen_random_uuid())','not_allowed');
-\echo '--- customer answers'
+\echo '--- the waiter answers the kitchen, guests cannot'
 reset role; select set_config('request.jwt.claims', json_build_object('sub',:c1,'role','authenticated')::text, false); set role authenticated;
-select answer_message(:'g1', :'msg', 0);
-select t_expect_fail(format('select answer_message(%L,%L,5)', :'g1', :'msg'), 'bad_answer');
+select t_expect_fail(format('select answer_message(%L,%L,0)', :'g1', :'msg'), 'permission denied');
+select 'guest sees kitchen messages: '||jsonb_array_length(live_snapshot()->'messages');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select staff_login('10000000-0000-4000-8000-000000000005','3333')->>'ok';
+select answer_kitchen(:'msg', 0);
+select t_expect_fail(format('select answer_kitchen(%L,5)', :'msg'), 'bad_answer');
 \echo '--- auto stages by clock'
 reset role;
 update order_items set status='cooking', chef_id='10000000-0000-4000-8000-000000000004', auto_stages=true, stage_index=0,
@@ -114,6 +119,12 @@ select t_expect_fail('select start_order(''delivery'',''هالة'',''0100'')','b
 select start_order('delivery','هالة','0100 555 0142','12 ش الجيش، الدور 3',2,0) as d \gset
 select :'d'::jsonb->>'session_id' as sd, :'d'::jsonb->>'guest_id' as gd \gset
 select place_order(:'gd','[{"item_id":"20000000-0000-4000-8000-000000000005","qty":2}]');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dchef,'role','authenticated')::text, false); set role authenticated;
+select id as oid_unconf from order_items where session_id=:'sd' limit 1 \gset
+select t_expect_fail(format('select accept_item(%L)', :'oid_unconf'), 'not_confirmed');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select confirm_order(:'sd');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c3,'role','authenticated')::text, false); set role authenticated;
 select 'delivery bill (no service, fee 35) '||(app.bill(:'sd'))::text;
 select t_expect_fail(format('select call_waiter(%L,''help'')', :'gd'), 'dine_only');
 select 'cash on delivery pending '||request_cash(:'gd', true);
@@ -189,6 +200,7 @@ select t_expect_fail(format('select join_table(%L,''x'')', :'t5code'), 'table_fu
 \echo ALL FLOWS PASSED
 \echo '--- cashier mode'
 reset role; update settings set max_devices=5;
+select code as t2code from dining_tables where label=2 \gset
 select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
 select update_settings('{"cash_handler":"cashier"}');
 reset role; select set_config('request.jwt.claims', json_build_object('sub','cccccccc-0000-4000-8000-000000000011','role','authenticated')::text, false); set role authenticated;
@@ -229,4 +241,74 @@ select 'customers visible '||count(*) from customers;
 reset role; select set_config('request.jwt.claims', json_build_object('sub',:c4,'role','authenticated')::text, false); set role authenticated;
 select 'other customer sees profiles '||count(*) from customers;
 \echo ALL CASHIER AND ACCOUNT FLOWS PASSED
+\echo '--- paid means the full amount: ordering after paying reopens the balance'
+reset role; update settings set cash_handler='waiter';
+select code as t4code from dining_tables where label=4 \gset
+select set_config('request.jwt.claims', json_build_object('sub','dddddddd-0000-4000-8000-000000000001','role','authenticated')::text, false); set role authenticated;
+select (join_table(:'t4code','أ'))->>'guest_id' as ga \gset
+select session_id as s4 from guests where id=:'ga' \gset
+reset role; select set_config('request.jwt.claims', json_build_object('sub','dddddddd-0000-4000-8000-000000000002','role','authenticated')::text, false); set role authenticated;
+select (join_table(:'t4code','ب'))->>'guest_id' as gb \gset
+select place_order(:'gb','[{"item_id":"20000000-0000-4000-8000-000000000001"}]');
+reset role; select set_config('request.jwt.claims', json_build_object('sub','dddddddd-0000-4000-8000-000000000001','role','authenticated')::text, false); set role authenticated;
+select place_order(:'ga','[{"item_id":"20000000-0000-4000-8000-000000000002"}]');
+select 'A pays '||pay_online_demo(:'ga');
+select 'A paid? '||app.is_paid(:'s4', :'ga')||' table fully paid? '||app.fully_paid(:'s4');
+select place_order(:'ga','[{"item_id":"20000000-0000-4000-8000-000000000001"}]');
+select 'after more food A paid? '||app.is_paid(:'s4', :'ga')||' A owes '||app.amount_due((select s from sessions s where id=:'s4'), :'ga', false);
+select 'A pays the rest '||pay_online_demo(:'ga');
+reset role; select set_config('request.jwt.claims', json_build_object('sub','dddddddd-0000-4000-8000-000000000002','role','authenticated')::text, false); set role authenticated;
+select 'B pays '||pay_online_demo(:'gb');
+select 'fully paid, food not served yet, still open: '||status from sessions where id=:'s4';
+reset role; update order_items set status='ready' where session_id=:'s4';
+select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select serve_item(id) from order_items where session_id=:'s4';
+reset role;
+select 'after last dish served: '||status||' code changed: '||((select code from dining_tables where label=4) <> :'t4code') from sessions where id=:'s4';
+select set_config('request.jwt.claims', json_build_object('sub','dddddddd-0000-4000-8000-000000000003','role','authenticated')::text, false); set role authenticated;
+select t_expect_fail(format('select join_table(%L,''x'')', :'t4code'), 'table_not_found');
+\echo '--- online payments off by default'
+reset role; update settings set online_payments=false;
+select code as t6code from dining_tables where label=6 \gset
+select set_config('request.jwt.claims', json_build_object('sub','dddddddd-0000-4000-8000-000000000004','role','authenticated')::text, false); set role authenticated;
+select (join_table(:'t6code','ج'))->>'guest_id' as gc \gset
+select place_order(:'gc','[{"item_id":"20000000-0000-4000-8000-000000000001","qty":3}]');
+select t_expect_fail(format('select pay_online_demo(%L)', :'gc'), 'online_disabled');
+\echo '--- waiter edits and cancels'
+select id as oic from order_items where guest_id=:'gc' \gset
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select staff_edit_item(:'oic', 1, 'من غير سكر');
+select 'edited qty '||qty||' note '||note from order_items where id=:'oic';
+select staff_cancel_item(:'oic');
+select 'cancelled '||status from order_items where id=:'oic';
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dchef,'role','authenticated')::text, false); set role authenticated;
+select t_expect_fail(format('select staff_cancel_item(%L)', :'oic'), 'not_allowed');
+\echo '--- fake orders: limit, reject and block'
+reset role; select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4000-8000-000000000001','role','authenticated')::text, false); set role authenticated;
+select start_order('takeaway','وهمي','0111 222 3333')->>'session_id' as f1 \gset
+select start_order('takeaway','وهمي','0111 222 3333')->>'session_id' as f2 \gset
+select t_expect_fail('select start_order(''takeaway'',''وهمي'',''0111 222 3333'')','too_many_orders');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:dwait,'role','authenticated')::text, false); set role authenticated;
+select reject_order(:'f1', true, 'أوردر وهمي'); select reject_order(:'f2', false);
+reset role; select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4000-8000-000000000002','role','authenticated')::text, false); set role authenticated;
+select t_expect_fail('select start_order(''takeaway'',''تاني'',''+20 111 222 3333'')','phone_blocked');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select 'blocked list '||count(*) from blocked_phones;
+select unblock_phone('01112223333');
+\echo '--- ratings only for chosen roles; report; highlights'
+select update_settings('{"rate_roles":["chef"]}');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c1,'role','authenticated')::text, false); set role authenticated;
+select rate(:'g1', '{}'::jsonb, jsonb_build_object('10000000-0000-4000-8000-000000000006',1,'10000000-0000-4000-8000-000000000003',5));
+reset role;
+select 'waiter rating stored (should be 0): '||count(*) from staff_ratings where guest_id=:'g1' and staff_id='10000000-0000-4000-8000-000000000006';
+select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select 'report waiter Ahmed '||(staff_report(now()-interval '1 day', now()+interval '1 minute')->'10000000-0000-4000-8000-000000000005')::text;
+select 'report chef Karim cooked '||(staff_report(now()-interval '1 day', now()+interval '1 minute')->'10000000-0000-4000-8000-000000000003'->>'cooked');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:c4,'role','authenticated')::text, false); set role authenticated;
+select 'highlights popular '||jsonb_array_length(menu_highlights()->'popular')||' top rated '||jsonb_array_length(menu_highlights()->'top_rated');
+select t_expect_fail('select staff_report(now()-interval ''1 day'', now())','not_allowed');
+select t_expect_fail('select bootstrap_owner(''x'',''123456'')','permission denied');
+reset role;
+select t_expect_fail('select bootstrap_owner(''x'',''123456'')','owner_exists');
+\echo ALL OPERATIONS FLOWS PASSED
 

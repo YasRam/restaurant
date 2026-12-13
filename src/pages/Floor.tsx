@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
@@ -8,6 +8,10 @@ import { ago, money, initial } from '../lib/format'
 import { useLive, useMenu, useNow, useStaff } from '../hooks/data'
 import { HandCard } from '../components/HandCard'
 import { BillPanel } from '../components/BillPanel'
+import { ItemsEditor } from '../components/ItemsEditor'
+import { KitchenMessages } from '../components/KitchenMessages'
+import { PendingOrders } from '../components/PendingOrders'
+import { Qr, tableLink } from '../components/Qr'
 import { CashQueue } from '../components/CashQueue'
 import { stepOf } from '../components/Shell'
 import { Avatar, Badge, DishPhoto, Loading, Sheet } from '../components/ui'
@@ -37,6 +41,9 @@ export default function Floor() {
   const now = useNow(live.data?.offset ?? 0, 15000)
   const [open, setOpen] = useState<number | null>(null)
   const snap = live.data?.snap
+  // a table gets a new code when it closes, so reload the codes whenever the set of open tables changes
+  const openTables = snap?.sessions.filter((x) => x.kind === 'dine').map((x) => x.id).sort().join() ?? ''
+  useEffect(() => { qc.invalidateQueries({ queryKey: ['tables'] }) }, [openTables, qc])
   if (!snap || !menu.data) return <Loading />
   const m = menu.data
   const me = snap.me.staff_id!
@@ -47,7 +54,7 @@ export default function Floor() {
   const tableOf = (sid: string) => snap.sessions.find((s) => s.id === sid)?.table_label
   const calls = [...snap.calls].sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1) || a.created_at.localeCompare(b.created_at))
   const ready = snap.items.filter((i) => i.status === 'ready' && dineIds.has(i.session_id))
-  const takes = snap.sessions.filter((s) => s.kind === 'takeaway' && stepOf(snap, s.id) >= 0).sort((a, b) => stepOf(snap, b.id) - stepOf(snap, a.id))
+  const takes = snap.sessions.filter((s) => s.kind === 'takeaway' && s.confirmed_at && stepOf(snap, s.id) >= 0).sort((a, b) => stepOf(snap, b.id) - stepOf(snap, a.id))
   const waiterCash = snap.cash_handler === 'waiter'
 
   return (
@@ -84,6 +91,8 @@ export default function Floor() {
             </article>
           )) : <p className="text-sm text-mut">—</p>}
         </section>
+        <KitchenMessages snap={snap} menu={m} now={now} run={run} />
+        {waiterCash && <PendingOrders snap={snap} menu={m} now={now} run={run} />}
         {waiterCash && <CashQueue snap={snap} run={run} />}
         {waiterCash && (
           <section className="col"><h2 className="text-2xl flex justify-between">{t('تيك أواي', 'Takeaway')}<Badge n={takes.filter((s) => stepOf(snap, s.id) === 2).length} /></h2>
@@ -118,14 +127,20 @@ export default function Floor() {
 function TableSheet({ tableId, tables, snap, menu, onClose, run }: {
   tableId: number; tables: DiningTable[]; snap: Snapshot; menu: Menu; onClose: () => void; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void>
 }) {
-  const { t, nm } = useLang()
+  const { t } = useLang()
   const [ordering, setOrdering] = useState(false)
   const tb = tables.find((x) => x.id === tableId)
   const s = snap.sessions.find((x) => x.table_id === tableId && x.kind === 'dine')
   const title = `${t('ترابيزة ', 'Table ')}${tb?.label ?? ''}`
   if (!s) return (
     <Sheet open onClose={onClose} title={title}>
-      <p className="text-mut mb-4">{t('الترابيزة فاضية. لو زبون قعد من غير ما يمسح الكود افتحها له.', 'Free. Open it for a guest who did not scan.')}</p>
+      {tb && <div className="grid justify-items-center gap-2 mb-4">
+        <Qr text={tableLink(tb.code)} size={220} />
+        <p className="text-center"><b>{t('خلي الزبون يمسح الكود ده من موبايله', 'Let the guest scan this code with their phone')}</b></p>
+        <code className="text-xs text-mut" dir="ltr">{tb.code}</code>
+        <p className="text-xs text-mut text-center">{t('الكود بيتغير لوحده بعد ما الترابيزة تتقفل.', 'The code changes by itself after the table closes.')}</p>
+      </div>}
+      <p className="text-mut mb-4">{t('ولو زبون مش معاه موبايل افتحها له واطلب أنت.', 'Or open it for a guest without a phone and order for them.')}</p>
       <button className="btn btn-pri w-full" onClick={() => run(() => api.openWalkin(tableId), t('الترابيزة اتفتحت', 'Table opened'))}>{t('افتح الترابيزة', 'Open table')}</button>
     </Sheet>
   )
@@ -138,10 +153,9 @@ function TableSheet({ tableId, tables, snap, menu, onClose, run }: {
         <span key={g.id} className="inline-flex items-center gap-1.5 bg-soft border border-line rounded-full ps-1 pe-3 py-0.5 text-sm">
           <i className="w-6 h-6 rounded-full bg-herb text-white grid place-items-center not-italic font-bold text-xs">{initial(g.name)}</i>{g.name}</span>))}</div>
       <button className="btn btn-pri w-full" onClick={() => setOrdering(true)}>{t('اطلب للترابيزة', 'Order for this table')}</button>
-      <div className="card mt-3">{its.length ? its.map((i) => (
-        <div key={i.id} className="flex justify-between gap-2 py-1"><span>{i.qty}× {nm(menu.byId[i.item_id])} <span className="text-xs text-mut">{guests.find((g) => g.id === i.guest_id)?.name}</span></span>
-          <span className={`pill ${i.status === 'ready' ? 'bg-tom text-white' : i.status === 'served' ? 'bg-soft text-mut' : 'bg-sun/30'}`}>{({ queued: t('مستني', 'Waiting'), cooking: t('بيتحضّر', 'Cooking'), ready: t('جاهز', 'Ready'), served: t('اتقدّم', 'Served'), cancelled: '' } as const)[i.status]}</span></div>
-      )) : <p className="text-sm text-mut">{t('مفيش طلبات', 'No orders')}</p>}</div>
+      <div className="card mt-3"><ItemsEditor items={snap.items.filter((i) => i.session_id === s.id)} guests={guests} menu={menu} run={run} /></div>
+      {tb && <details className="card mt-3"><summary className="cursor-pointer font-semibold">{t('كود الترابيزة لحد لسه جاي', 'Table code for someone joining')}</summary>
+        <div className="grid justify-items-center gap-1 mt-3"><Qr text={tableLink(tb.code)} size={180} /><code className="text-xs text-mut" dir="ltr">{tb.code}</code></div></details>}
       {its.length > 0 && <div className="card mt-3"><BillPanel s={s} snap={snap} canCollect={snap.cash_handler === 'waiter' || snap.me.role === 'owner'} run={run} onClosed={onClose} /></div>}
     </Sheet>
   )

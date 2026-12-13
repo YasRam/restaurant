@@ -46,7 +46,9 @@ export default function Kitchen() {
   const run = async (fn: () => Promise<unknown>, ok?: string) => {
     try { await fn(); if (ok) toast.success(ok); await qc.invalidateQueries({ queryKey: ['live'] }) } catch (e) { toast.error(errorText(e, lang)) }
   }
-  const queued = snap.items.filter((i) => i.status === 'queued').sort((a, b) => queueKey(a).localeCompare(queueKey(b)))
+  // takeaway and delivery wait here until the restaurant confirms them
+  const confirmed = new Set(snap.sessions.filter((x) => x.confirmed_at).map((x) => x.id))
+  const queued = snap.items.filter((i) => i.status === 'queued' && confirmed.has(i.session_id)).sort((a, b) => queueKey(a).localeCompare(queueKey(b)))
   const mine = snap.items.filter((i) => i.status === 'cooking' && i.chef_id === me)
   const others = snap.items.filter((i) => i.status === 'cooking' && i.chef_id !== me)
   const ready = snap.items.filter((i) => i.status === 'ready')
@@ -69,7 +71,7 @@ export default function Kitchen() {
           <h2 className="text-2xl mt-2">{t('جاهز', 'Ready')}</h2>
           {ready.length ? ready.map((o) => <Ticket key={o.id} o={o} snap={snap} m={m} now={now} kind="ready" run={run} onMsg={setMsgFor} />) : <p className="text-sm text-mut">—</p>}</section>
       </div>
-      <Sheet open={!!msgFor} onClose={() => setMsgFor(null)} title={t('رسالة للزبون', 'Message the guest')}>
+      <Sheet open={!!msgFor} onClose={() => setMsgFor(null)} title={t('رسالة للويتر', 'Message the waiter')}>
         {msgFor && <MessageForm onSend={(body, options) => run(async () => { await api.sendMessage(msgFor.id, body, options); setMsgFor(null) }, t('الرسالة وصلت', 'Sent'))} />}
       </Sheet>
       <p className="text-xs text-mut mt-4">{t(`${snap.chefs_on} طباخ داخلين دلوقتي · الوقت المتوقع عند الزبون بيتحسب منهم ومن عدد الطلبات المستنية.`, `${snap.chefs_on} chefs signed in · the guests' estimate uses this and the queue length.`)}</p>
@@ -82,6 +84,7 @@ function MessageForm({ onSend }: { onSend: (body: string, options: { ar: string;
   const [txt, setTxt] = useState('')
   return (
     <div className="grid gap-2">
+      <p className="text-sm text-mut">{t('الويتر بيكلم الزبون ويرجعلك بالرد.', 'The waiter asks the guest and comes back with the answer.')}</p>
       {PRESETS.map((p, i) => <button key={i} className="btn justify-start text-start" onClick={() => onSend(lang === 'en' ? p.body[1] : p.body[0], p.options)}>{t(p.body[0], p.body[1])}</button>)}
       <label className="grid gap-1.5 mt-2"><span className="label">{t('أو اكتب سؤال (الرد اه أو لأ)', 'Or write a yes/no question')}</span>
         <input className="input" maxLength={200} value={txt} onChange={(e) => setTxt(e.target.value)} /></label>
@@ -129,12 +132,12 @@ function Ticket({ o, snap, m, now, kind, run, onMsg }: {
             <div className="flex flex-wrap gap-2">
               {o.stage_index < (it?.stages.length ?? 1) - 1 && <button className="btn btn-sm" onClick={() => run(() => api.nextStage(o.id))}>{t('المرحلة الجاية', 'Next stage')}</button>}
               <button className="btn btn-sm btn-pri" onClick={() => run(() => api.finish(o.id))}>{t('خلص', 'Done')}</button>
-              <button className="btn btn-sm" onClick={() => onMsg(o)}>{t('رسالة للزبون', 'Message guest')}</button>
+              <button className="btn btn-sm" onClick={() => onMsg(o)}>{t('رسالة للويتر', 'Message waiter')}</button>
             </div>
           )}
           {snap.messages.filter((x) => x.order_item_id === o.id).map((x) => (
             <div key={x.id} className="rounded-xl bg-sun/15 border border-sun p-2 text-xs grid gap-1"><span>{x.body}</span>
-              <b>{x.answer == null ? t('مستني رد…', 'Waiting for reply…') : `${t('الرد: ', 'Reply: ')}${nm(x.options[x.answer])}`}</b></div>
+              <b>{x.answer == null ? t('مستني رد…', 'Waiting for reply…') : `${t('رد الويتر: ', 'Waiter: ')}${nm(x.options[x.answer])}`}</b></div>
           ))}
         </>
       )}

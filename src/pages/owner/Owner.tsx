@@ -6,12 +6,13 @@ import MenuAdmin from './MenuAdmin'
 import Team from './Team'
 import TablesAdmin from './TablesAdmin'
 import SettingsAdmin from './SettingsAdmin'
+import Reports from './Reports'
 
 export default function Owner() {
   const { t } = useLang()
   const live = useLive()
   if (live.data && live.data.snap.me.role !== 'owner') return <Navigate to="/view" replace />
-  const tabs: [string, string][] = [['', t('الأرقام', 'Numbers')], ['menu', t('المنيو', 'Menu')], ['team', t('الفريق', 'Team')], ['tables', t('الترابيزات', 'Tables')], ['settings', t('الإعدادات', 'Settings')]]
+  const tabs: [string, string][] = [['', t('الأرقام', 'Numbers')], ['reports', t('تقرير الفريق', 'Team report')], ['menu', t('المنيو', 'Menu')], ['team', t('الفريق', 'Team')], ['tables', t('الترابيزات', 'Tables')], ['settings', t('الإعدادات', 'Settings')]]
   return (
     <div>
       <nav className="flex gap-1.5 overflow-x-auto mb-6 print:hidden" aria-label={t('أقسام الإدارة', 'Owner sections')}>
@@ -21,6 +22,7 @@ export default function Owner() {
       </nav>
       <Routes>
         <Route index element={<Dashboard />} />
+        <Route path="reports" element={<Reports />} />
         <Route path="menu" element={<MenuAdmin />} />
         <Route path="team" element={<Team />} />
         <Route path="tables" element={<TablesAdmin />} />

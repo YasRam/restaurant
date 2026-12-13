@@ -34,6 +34,12 @@ const ERRORS: Record<string, [string, string]> = {
   cannot_disable_self: ['مينفعش توقف حسابك', 'You cannot disable yourself'],
   cannot_demote_self: ['مينفعش تغيّر دورك', 'You cannot change your own role'],
   sign_in_required: ['مستني الاتصال…', 'Connecting…'],
+  online_disabled: ['الدفع الأونلاين مقفول دلوقتي، ادفع كاش', 'Online payment is off right now; please pay cash'],
+  too_many_orders: ['عندك أوردرات مفتوحة كفاية، استنى لما يخلصوا', 'You already have enough open orders'],
+  phone_blocked: ['الرقم ده مش مسموح له يطلب، كلّم المطعم', 'This number cannot order; please call the restaurant'],
+  not_confirmed: ['الأوردر لسه متأكدش من المطعم', 'This order is not confirmed yet'],
+  already_cooking: ['الصنف ده بدأ يتحضّر، مينفعش يتعدّل', 'This dish is already cooking'],
+  bad_qty: ['الكمية لازم من 1 لـ 50', 'Quantity must be 1 to 50'],
 }
 
 export class ApiError extends Error {
@@ -73,8 +79,6 @@ export const api = {
   placeOrder: (guestId: string, lines: CartLine[], courseMode: 'together' | 'courses') =>
     rpc<number>('place_order', { p_guest_id: guestId, p_items: cartToItems(lines), p_course_mode: courseMode }),
   callWaiter: (guestId: string, reason: string) => rpc('call_waiter', { p_guest_id: guestId, p_reason: reason }),
-  answer: (guestId: string, messageId: string, answer: number) =>
-    rpc('answer_message', { p_guest_id: guestId, p_message_id: messageId, p_answer: answer }),
   billOptions: (sessionId: string, split: string, tax: string) =>
     rpc('set_bill_options', { p_session_id: sessionId, p_split_mode: split, p_tax_split: tax }),
   payOnline: (guestId: string, whole: boolean) => rpc<number>('pay_online_demo', { p_guest_id: guestId, p_whole: whole }),
@@ -118,6 +122,14 @@ export const api = {
   upsertStaff: (p: Record<string, unknown>) => rpc<string>('upsert_staff', { p }),
   staffActive: (id: string, active: boolean) => rpc('set_staff_active', { p_staff_id: id, p_active: active }),
   settle: (staffId: string) => rpc<number>('settle_cash', { p_staff_id: staffId }),
+  confirmOrder: (sessionId: string) => rpc('confirm_order', { p_session_id: sessionId }),
+  rejectOrder: (sessionId: string, block: boolean, reason?: string) => rpc('reject_order', { p_session_id: sessionId, p_block: block, p_reason: reason ?? null }),
+  unblockPhone: (phone: string) => rpc('unblock_phone', { p_phone: phone }),
+  answerKitchen: (messageId: string, answer: number) => rpc('answer_kitchen', { p_message_id: messageId, p_answer: answer }),
+  editItem: (id: string, qty: number | null, note: string | null) => rpc('staff_edit_item', { p_id: id, p_qty: qty, p_note: note }),
+  cancelItem: (id: string) => rpc('staff_cancel_item', { p_id: id }),
+  staffReport: (from: Date, to: Date) => rpc<Record<string, StaffStats>>('staff_report', { p_from: from.toISOString(), p_to: to.toISOString() }),
+  highlights: () => rpc<Highlights>('menu_highlights'),
 }
 
 export interface TableInfo {
@@ -134,6 +146,14 @@ export interface OwnerStats {
   staff: Record<string, { rating: number; ratings: number }>
   settlements: { id: string; staff_id: string; amount: number; created_at: string }[]
 }
+
+export interface StaffStats {
+  tables: number; guests: number; calls: number; avg_call_min: number | null; served: number; orders_taken: number
+  cooked: number; avg_cook_min: number | null; planned_cook_min: number | null; deliveries: number; avg_delivery_min: number | null
+  closed: number; cash: number; rating: number | null; ratings: number
+}
+
+export interface Highlights { popular: string[]; top_rated: string[]; ratings: Record<string, { avg: number; n: number }> }
 
 export interface ExportRow {
   closed_at: string; kind: Kind; order_no: number; table_label: number | null; guests: number; minutes: number; items: number; total: number

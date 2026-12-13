@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useLang } from '../../lib/i18n'
 import { api, errorText } from '../../lib/api'
 import { useMenu } from '../../hooks/data'
+import { supabase } from '../../lib/supabase'
 import { Loading, Seg } from '../../components/ui'
-import type { Zone } from '../../lib/types'
+import type { Role, Zone } from '../../lib/types'
 
 export default function SettingsAdmin() {
   const { t, lang } = useLang()
@@ -13,6 +14,17 @@ export default function SettingsAdmin() {
   const qc = useQueryClient()
   const [s, setS] = useState({ restaurant_name: '', vat_pct: '', service_pct: '', max_devices: '' })
   const [cash, setCash] = useState<'waiter' | 'cashier'>('waiter')
+  const [online, setOnline] = useState(false)
+  const [maxOpen, setMaxOpen] = useState('2')
+  const [rateRoles, setRateRoles] = useState<Role[]>([])
+  const blocked = useQuery({
+    queryKey: ['blocked'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('blocked_phones').select('*').order('created_at', { ascending: false })
+      if (error) throw error
+      return data as { phone: string; reason: string | null; created_at: string }[]
+    },
+  })
   type ZoneDraft = Omit<Partial<Zone>, 'fee' | 'drive_min'> & { fee: number | string; drive_min: number | string }
   const [zones, setZones] = useState<ZoneDraft[]>([])
   useEffect(() => {
@@ -20,6 +32,9 @@ export default function SettingsAdmin() {
     const x = menu.data.settings
     setS({ restaurant_name: x.restaurant_name, vat_pct: String(x.vat_pct), service_pct: String(x.service_pct), max_devices: String(x.max_devices) })
     setCash(x.cash_handler ?? 'waiter')
+    setOnline(!!x.online_payments)
+    setMaxOpen(String(x.max_open_orders ?? 2))
+    setRateRoles(x.rate_roles ?? [])
     setZones(menu.data.zones)
   }, [menu.data])
   if (!menu.data) return <Loading />
@@ -37,11 +52,23 @@ export default function SettingsAdmin() {
         {field('max_devices', t('أقصى أجهزة على الترابيزة', 'Max devices per table'))}
         {field('vat_pct', t('الضريبة %', 'VAT %'))}
         {field('service_pct', t('الخدمة % (الصالة بس)', 'Service % (dine-in only)'))}
+        <div className="grid gap-1.5 sm:col-span-2"><span className="label">{t('الزبون يقدر يقيّم مين؟', 'Who may guests rate?')}</span>
+          <div className="flex flex-wrap gap-3">{(['waiter', 'chef', 'driver', 'cashier'] as Role[]).map((r) => (
+            <label key={r} className="flex items-center gap-1.5"><input type="checkbox" className="w-5 h-5 accent-herb" checked={rateRoles.includes(r)}
+              onChange={(e) => setRateRoles(e.target.checked ? [...rateRoles, r] : rateRoles.filter((x) => x !== r))} />
+              {({ waiter: t('الويترز', 'Waiters'), chef: t('الطباخين', 'Chefs'), driver: t('الدليفري', 'Riders'), cashier: t('الكاشير', 'Cashier') } as Record<string, string>)[r]}</label>
+          ))}</div>
+          <span className="text-xs text-mut">{t('الأكل الزبون بيقيّمه دايماً.', 'Guests can always rate the food.')}</span></div>
+        <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" className="w-5 h-5 accent-herb" checked={online} onChange={(e) => setOnline(e.target.checked)} />
+          <span>{t('الدفع الأونلاين (تجريبي، مفيش فلوس بتتخصم)، سيبه مقفول لحد ما Paymob يتركّب', 'Online payment (demo, no money moves); keep it off until Paymob is connected')}</span></label>
+        <label className="grid gap-1.5"><span className="label">{t('أقصى أوردرات تيك أواي/ديليفري مفتوحة للزبون', 'Max open takeaway/delivery orders per customer')}</span>
+          <input className="input" type="number" min={1} max={20} value={maxOpen} onChange={(e) => setMaxOpen(e.target.value)} /></label>
         <div className="grid gap-1.5 sm:col-span-2"><span className="label">{t('مين بيحصّل الكاش في الصالة والتيك أواي؟', 'Who collects cash for tables and takeaway?')}</span>
           <Seg value={cash} onChange={setCash} options={[['waiter', t('الويتر', 'Waiter')], ['cashier', t('الكاشير', 'Cashier')]]} />
           <span className="text-xs text-mut">{t('الديليفري الطيار بيحصّله في الحالتين. في وضع الكاشير الطيار بيسلّم الكاش للكاشير.', 'Riders always collect delivery cash; in cashier mode they hand it to the cashier.')}</span></div>
         <button className="btn btn-pri sm:col-span-2" onClick={() => run(() => api.updateSettings({
           restaurant_name: s.restaurant_name, vat_pct: +s.vat_pct, service_pct: +s.service_pct, max_devices: +s.max_devices, cash_handler: cash,
+          online_payments: online, max_open_orders: +maxOpen, rate_roles: rateRoles,
         }))}>{t('احفظ', 'Save')}</button>
         <p className="text-xs text-mut sm:col-span-2">{t('الطلبات اللي اتبعتت قبل التغيير بتفضل بالضريبة القديمة.', 'Orders already sent keep the VAT they were placed with.')}</p>
       </div>
@@ -59,6 +86,16 @@ export default function SettingsAdmin() {
           </div>
         ))}
         <button className="btn btn-sm justify-self-start" onClick={() => setZones([...zones, { name_ar: '', name_en: '', fee: 0, drive_min: 15, active: true }])}>{t('+ منطقة', '+ Zone')}</button>
+      </div>
+      <div className="card grid gap-3">
+        <h2 className="text-[24px]">{t('الأرقام الممنوعة', 'Blocked numbers')}</h2>
+        <p className="text-xs text-mut">{t('الرقم بيتمنع لما حد يدوس "وهمي: إلغاء وحظر الرقم" على أوردر. الرقم الممنوع مايقدرش يعمل تيك أواي أو ديليفري.', 'A number is blocked when staff press "Fake: cancel and block". It cannot place takeaway or delivery orders.')}</p>
+        {blocked.data?.length ? blocked.data.map((b) => (
+          <div key={b.phone} className="flex items-center justify-between gap-2 border-b border-line pb-2">
+            <span className="num" dir="ltr">0{b.phone}</span><span className="text-xs text-mut">{b.reason}</span>
+            <button className="btn btn-sm" onClick={() => run(async () => { await api.unblockPhone(b.phone); await blocked.refetch() })}>{t('فك الحظر', 'Unblock')}</button>
+          </div>
+        )) : <p className="text-sm text-mut">{t('مفيش أرقام ممنوعة', 'No blocked numbers')}</p>}
       </div>
     </div>
   )
