@@ -8,7 +8,7 @@ import { supabase, mediaUrl } from '../../lib/supabase'
 import { Avatar, Loading, Sheet } from '../../components/ui'
 import type { Role } from '../../lib/types'
 
-interface StaffRow { id: string; name_ar: string; name_en: string; role: Role; phone: string | null; photo_path: string | null; active: boolean; locked_until: string | null }
+interface StaffRow { id: string; name_ar: string; name_en: string; role: Role; phone: string | null; photo_path: string | null; active: boolean; locked_until: string | null; needs_pin?: boolean }
 type Draft = Partial<StaffRow> & { pin?: string }
 
 export default function Team() {
@@ -21,7 +21,10 @@ export default function Team() {
     queryFn: async () => {
       const { data, error } = await supabase.from('staff').select('id,name_ar,name_en,role,phone,photo_path,active,locked_until').order('role').order('name_ar')
       if (error) throw error
-      return data as StaffRow[]
+      const pub = await supabase.from('staff_public').select('id,needs_pin')
+      if (pub.error) throw pub.error
+      const needs = new Set(pub.data.filter((x) => x.needs_pin).map((x) => x.id))
+      return (data as StaffRow[]).map((x) => ({ ...x, needs_pin: needs.has(x.id) }))
     },
   })
   if (!list.data) return <Loading />
@@ -42,7 +45,7 @@ export default function Team() {
         <h1 className="text-[40px]">{t('الفريق', 'Team')}</h1>
         <button className="btn btn-pri" onClick={() => setD({ role: 'waiter', name_ar: '', name_en: '', pin: '' })}>{t('عامل جديد', 'New staff member')}</button>
       </div>
-      <p className="text-sm text-mut">{t('كل عامل بيدخل بصورته والـ PIN بتاعه. "مشرف التجربة" يقدر يتنقل بين كل الناس ويشوف الأبليكيشن من عينهم.', 'Each person signs in with their photo and PIN. The demo supervisor can switch to anyone and see the app as them.')}</p>
+      <p className="text-sm text-mut">{t('ضيف العامل باسمه ودوره. أول مرة يدخل بيختار الـ PIN بتاعه بنفسه. لو نسيه أو حد عرفه، دوس "جدّد الـ PIN" وهو يختار واحد جديد في أول دخول. "مشرف التجربة" يقدر يتنقل بين كل الناس ويشوف الأبليكيشن من عينهم.', 'Add a person by name and role. They choose their own PIN the first time they sign in. If they forget it or it leaks, press "Renew PIN" and they choose a new one at their next sign-in. The demo supervisor can switch to anyone and see the app as them.')}</p>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))' }}>
         {list.data.map((p) => (
           <div key={p.id} className={`card flex items-center gap-3 ${p.active ? '' : 'opacity-50'}`}>
@@ -50,9 +53,11 @@ export default function Team() {
             <div className="grid gap-1 flex-1">
               <b>{nm(p)}</b>
               <span className="text-xs text-mut">{roleName(p.role)}{p.phone && <> · <span dir="ltr">{p.phone}</span></>}</span>
+              {p.needs_pin && <span className="pill bg-sun/30 justify-self-start">{t('هيختار الـ PIN أول ما يدخل', 'Chooses a PIN at first sign-in')}</span>}
               {p.locked_until && new Date(p.locked_until) > new Date() && <span className="pill bg-tom text-white justify-self-start">{t('الدخول متقفل مؤقتاً', 'Temporarily locked')}</span>}
               <div className="flex gap-1.5 mt-1">
                 <button className="btn btn-sm" onClick={() => setD({ ...p, pin: '' })}>{t('تعديل', 'Edit')}</button>
+                {!p.needs_pin && <button className="btn btn-sm" onClick={() => run(() => api.resetPin(p.id), t('هيختار PIN جديد أول ما يدخل', 'They choose a new PIN at next sign-in'))}>{t('جدّد الـ PIN', 'Renew PIN')}</button>}
                 <button className="btn btn-sm" onClick={() => run(() => api.staffActive(p.id, !p.active))}>{p.active ? t('وقّف حسابه', 'Disable') : t('رجّعه', 'Enable')}</button>
               </div>
             </div>
@@ -71,7 +76,7 @@ export default function Team() {
             <select className="input" value={d.role} onChange={(e) => setD({ ...d, role: e.target.value as Role })}>
               {(['chef', 'waiter', 'cashier', 'driver', 'supervisor', 'owner'] as Role[]).map((r) => <option key={r} value={r}>{roleName(r)}</option>)}</select></label>
           <label className="grid gap-1.5"><span className="label">{t('الموبايل', 'Mobile')}</span><input className="input" dir="ltr" inputMode="tel" value={d.phone ?? ''} onChange={(e) => setD({ ...d, phone: e.target.value })} /></label>
-          <label className="grid gap-1.5"><span className="label">{d.id ? t('PIN جديد (سيبه فاضي لو مش هتغيّره)', 'New PIN (leave blank to keep)') : t('PIN من 4 لـ 8 أرقام', 'PIN, 4 to 8 digits')}</span>
+          <label className="grid gap-1.5"><span className="label">{d.id ? t('PIN جديد (سيبه فاضي لو مش هتغيّره)', 'New PIN (leave blank to keep)') : t('PIN (اختياري، لو سبته فاضي هيختاره بنفسه أول ما يدخل)', 'PIN (optional; leave blank and they choose it at first sign-in)')}</span>
             <input className="input" dir="ltr" inputMode="numeric" autoComplete="new-password" maxLength={8} value={d.pin ?? ''} onChange={(e) => setD({ ...d, pin: e.target.value.replace(/\D/g, '') })} /></label>
           <button className="btn btn-pri" disabled={busy} onClick={() => run(async () => {
             await api.upsertStaff({ id: d.id, name_ar: d.name_ar, name_en: d.name_en, role: d.role, phone: d.phone || null, photo_path: d.photo_path ?? null, pin: d.pin || null })

@@ -24,6 +24,9 @@ const ERRORS: Record<string, [string, string]> = {
   locked: ['الدخول متقفل 5 دقايق بسبب محاولات غلط', 'Locked for 5 minutes after wrong PINs'],
   bad_pin: ['الـ PIN لازم يكون من 4 لـ 8 أرقام', 'PIN must be 4 to 8 digits'],
   pin_required: ['اكتب PIN للعامل الجديد', 'Set a PIN for the new staff member'],
+  bad_owner_pin: ['PIN صاحب المطعم لازم يكون من 6 لـ 8 أرقام', 'The owner PIN must be 6 to 8 digits'],
+  pin_not_set: ['لسه مفيش PIN، اختار واحد الأول', 'No PIN yet; choose one first'],
+  pin_already_set: ['الـ PIN اتعمل قبل كده، ادخل بيه', 'A PIN is already set; sign in with it'],
   bad_name: ['اكتب الاسم', 'Enter a name'],
   bad_phone: ['اكتب رقم موبايل صحيح', 'Enter a valid mobile number'],
   bad_address: ['اكتب العنوان بالتفصيل', 'Enter the full address'],
@@ -89,6 +92,8 @@ export const api = {
   // staff
   login: (staffId: string, pin: string) =>
     rpc<{ ok: boolean; role?: string; attempts_left?: number }>('staff_login', { p_staff_id: staffId, p_pin: pin }),
+  setFirstPin: (staffId: string, pin: string) => rpc<{ ok: boolean; role?: string }>('set_first_pin', { p_staff_id: staffId, p_pin: pin }),
+  resetPin: (staffId: string) => rpc('reset_pin', { p_staff_id: staffId }),
   logout: () => rpc('staff_logout'),
   actAs: (staffId: string | null) => rpc('act_as', { p_staff_id: staffId }),
   accept: (id: string) => rpc('accept_item', { p_id: id }),

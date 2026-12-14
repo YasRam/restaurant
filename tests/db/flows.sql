@@ -307,8 +307,25 @@ select 'report chef Karim cooked '||(staff_report(now()-interval '1 day', now()+
 reset role; select set_config('request.jwt.claims', json_build_object('sub',:c4,'role','authenticated')::text, false); set role authenticated;
 select 'highlights popular '||jsonb_array_length(menu_highlights()->'popular')||' top rated '||jsonb_array_length(menu_highlights()->'top_rated');
 select t_expect_fail('select staff_report(now()-interval ''1 day'', now())','not_allowed');
-select t_expect_fail('select bootstrap_owner(''x'',''123456'')','permission denied');
+select t_expect_fail('select bootstrap_owner(''x'')','permission denied');
 reset role;
-select t_expect_fail('select bootstrap_owner(''x'',''123456'')','owner_exists');
+select t_expect_fail('select bootstrap_owner(''x'')','owner_exists');
 \echo ALL OPERATIONS FLOWS PASSED
+
+\echo '--- first PIN chosen by the person, owner resets'
+select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select upsert_staff('{"name_ar":"جديد","role":"waiter"}') as newbie \gset
+select 'needs pin '||needs_pin from staff_public where id=:'newbie';
+reset role; select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4000-8000-000000000009','role','authenticated')::text, false); set role authenticated;
+select t_expect_fail(format('select staff_login(%L,''1234'')', :'newbie'),'pin_not_set');
+select t_expect_fail(format('select set_first_pin(%L,''12'')', :'newbie'),'bad_pin');
+select 'first pin '||(set_first_pin(:'newbie','4321')->>'ok');
+select t_expect_fail(format('select set_first_pin(%L,''9999'')', :'newbie'),'pin_already_set');
+select 'login after first pin '||(staff_login(:'newbie','4321')->>'ok');
+select t_expect_fail(format('select reset_pin(%L)', :'newbie'),'not_allowed');
+reset role; select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select reset_pin(:'newbie');
+reset role;
+select 'after reset: needs pin '||needs_pin||', devices '||(select count(*) from device_logins where staff_id=:'newbie') from staff_public where id=:'newbie';
+\echo ALL FIRST PIN FLOWS PASSED
 

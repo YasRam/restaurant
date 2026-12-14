@@ -24,7 +24,7 @@ export interface Menu {
   settings: Settings; zones: Zone[]; categories: Category[]; items: MenuItem[]; byId: Record<string, MenuItem>
 }
 
-export interface StaffPublic extends Named { id: string; role: Role; photo_path: string | null; active: boolean }
+export interface StaffPublic extends Named { id: string; role: Role; photo_path: string | null; active: boolean; needs_pin?: boolean }
 
 export interface Bill {
   subtotal: number; vat: number; service: number; fee: number; total: number

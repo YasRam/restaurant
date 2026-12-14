@@ -131,7 +131,7 @@ async def main():
         await ow.screenshot(path=SHOTS+'o2_editor.png'); await ow.get_by_role('button', name='احفظ الأكلة').click(); await ow.wait_for_timeout(1000)
         print('new dish listed', await ow.get_by_text('فتة باللحمة').count())
         await ow.get_by_role('link', name='الفريق', exact=True).click(); await ow.wait_for_timeout(800)
-        await ow.get_by_role('button', name='عامل جديد').click(); await ow.get_by_label('الاسم بالعربي').fill('ياسمين'); await ow.get_by_label('PIN من 4 لـ 8 أرقام').fill('7777')
+        await ow.get_by_role('button', name='عامل جديد').click(); await ow.get_by_label('الاسم بالعربي').fill('ياسمين')
         await ow.get_by_role('button', name='احفظ', exact=True).click(); await ow.wait_for_timeout(1000)
         await ow.screenshot(path=SHOTS+'o3_team.png', full_page=True)
         await ow.get_by_role('link', name='الترابيزات').click(); await ow.wait_for_timeout(1000); await ow.screenshot(path=SHOTS+'o4_tables.png')
@@ -140,7 +140,13 @@ async def main():
         print('report cards', await ow.locator('article.card').count())
         # new staff can log in
         nc,nw=await ctx(b,390,844,True)
-        await staff_login(nw, 'floor', 'ياسمين', '7777'); print('new waiter at', nw.url)
+        # first sign-in: she chooses her PIN and types it twice
+        await nw.goto(BASE+'/floor/login'); await nw.get_by_role('button', name=re.compile('ياسمين')).first.click()
+        print('first pin prompt', await nw.get_by_text('أول مرة تدخل').count())
+        for d in '7777': await nw.get_by_role('button', name=d, exact=True).click()
+        await nw.get_by_role('button', name='التالي').click()
+        for d in '7777': await nw.get_by_role('button', name=d, exact=True).click()
+        await nw.get_by_role('button', name='دخول').click(); await nw.wait_for_timeout(1500); print('new waiter at', nw.url)
         await nw.screenshot(path=SHOTS+'m_waiter.png', full_page=True)
         print('mobile width', await nw.evaluate('document.documentElement.scrollWidth'))
 
