@@ -3,22 +3,20 @@ import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
 import { api, errorText } from '../lib/api'
-import { money } from '../lib/format'
-import { useMenu } from '../hooks/data'
 import { useAccount } from '../lib/account'
 import { Seg } from '../components/ui'
+import { DeliveryLocation } from '../components/DeliveryLocation'
+import type { Pin } from '../components/MapPicker'
 
 const WHEN: [number, string, string][] = [[0, 'أقرب وقت', 'As soon as possible'], [30, 'بعد نص ساعة', 'In 30 minutes'], [60, 'بعد ساعة', 'In 1 hour']]
 
 export default function Home() {
-  const { t, nm, lang } = useLang()
+  const { t, lang } = useLang()
   const nav = useNavigate()
-  const menu = useMenu()
   const [ch, setCh] = useState<'dine' | 'takeaway' | 'delivery'>('dine')
   const [code, setCode] = useState('')
-  const [f, setF] = useState({ name: '', phone: '', address: '', zone: 0, when: 0 })
+  const [f, setF] = useState<{ name: string; phone: string; address: string; pin: Pin | null; when: number }>({ name: '', phone: '', address: '', pin: null, when: 0 })
   const [busy, setBusy] = useState(false)
-  const zones = menu.data?.zones.filter((z) => z.active) ?? []
   const acc = useAccount()
   const saved = acc.data?.profile
   // a signed-in customer starts with their saved name, phone and first address
@@ -26,14 +24,14 @@ export default function Home() {
     if (!saved) return
     const first = saved.addresses?.[0]
     setF((x) => ({ ...x, name: x.name || saved.name || '', phone: x.phone || saved.phone || '',
-      address: x.address || first?.address || '', zone: x.zone || first?.zone_id || 0 }))
+      address: x.address || first?.address || '', pin: x.pin ?? (first?.lat != null && first?.lng != null ? { lat: first.lat, lng: first.lng } : null) }))
   }, [saved])
 
   const start = async () => {
     setBusy(true)
     try {
       const r = await api.startOrder(ch as 'takeaway' | 'delivery', f.name, f.phone, ch === 'delivery' ? f.address : null,
-        ch === 'delivery' ? (f.zone || zones[0]?.id) : null, ch === 'takeaway' ? f.when : 0)
+        ch === 'delivery' ? f.pin : null, ch === 'takeaway' ? f.when : 0)
       nav(`/o/${r.session_id}`)
     } catch (e) { toast.error(errorText(e, lang)) } finally { setBusy(false) }
   }
@@ -65,15 +63,12 @@ export default function Home() {
                 {(saved?.addresses?.length ?? 0) > 0 && (
                   <div className="flex flex-wrap gap-2">{saved!.addresses!.map((ad, i) => (
                     <button key={i} type="button" className={`btn btn-sm ${f.address === ad.address ? 'btn-pri' : ''}`}
-                      onClick={() => setF({ ...f, address: ad.address, zone: ad.zone_id ?? f.zone })}>{ad.label || ad.address.slice(0, 18)}</button>
+                      onClick={() => setF({ ...f, address: ad.address, pin: ad.lat != null && ad.lng != null ? { lat: ad.lat, lng: ad.lng } : f.pin })}>{ad.label || ad.address.slice(0, 18)}</button>
                   ))}</div>
                 )}
                 <label className="grid gap-1.5"><span className="label">{t('العنوان بالتفصيل', 'Full address')}</span>
                   <input className="input" required maxLength={160} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} autoComplete="street-address" placeholder={t('الشارع، رقم العمارة، الدور، الشقة', 'Street, building, floor, flat')} /></label>
-                <label className="grid gap-1.5"><span className="label">{t('المسافة من المطعم', 'Distance from us')}</span>
-                  <select className="input" value={f.zone || zones[0]?.id || 0} onChange={(e) => setF({ ...f, zone: +e.target.value })}>
-                    {zones.map((z) => <option key={z.id} value={z.id}>{nm(z)} · {money(z.fee, lang)}</option>)}
-                  </select></label>
+                <DeliveryLocation value={f.pin} onChange={(pin) => setF((x) => ({ ...x, pin }))} />
               </>
             ) : (
               <label className="grid gap-1.5"><span className="label">{t('هتستلم إمتى؟', 'When will you pick up?')}</span>
@@ -81,7 +76,7 @@ export default function Home() {
                   {WHEN.map(([v, a, b]) => <option key={v} value={v}>{t(a, b)}</option>)}
                 </select></label>
             )}
-            <button className="btn btn-pri" disabled={busy}>{t('ابدأ الطلب', 'Start order')}</button>
+            <button className="btn btn-pri" disabled={busy || (ch === 'delivery' && !f.pin)}>{t('ابدأ الطلب', 'Start order')}</button>
           </form>
         </>
       )}

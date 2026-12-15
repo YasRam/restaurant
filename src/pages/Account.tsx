@@ -7,6 +7,7 @@ import { ApiError, errorText } from '../lib/api'
 import { money } from '../lib/format'
 import { saveProfile, sendPhoneCode, signInGoogle, signOut, useAccount, useMyOrders, verifyPhoneCode, type Address } from '../lib/account'
 import { useMenu } from '../hooks/data'
+import { MapPicker } from '../components/MapPicker'
 import { Loading } from '../components/ui'
 
 export default function Account() {
@@ -19,13 +20,13 @@ export default function Account() {
   const [code, setCode] = useState('')
   const [otpType, setOtpType] = useState<'phone_change' | 'sms' | null>(null)
   const [busy, setBusy] = useState(false)
+  const [mapFor, setMapFor] = useState<number | null>(null)
   const [form, setForm] = useState({ name: '', phone: '', addresses: [] as Address[] })
   useEffect(() => {
     if (acc.data) setForm({ name: acc.data.profile.name ?? '', phone: acc.data.profile.phone ?? acc.data.phone ?? '', addresses: acc.data.profile.addresses ?? [] })
   }, [acc.data])
   if (acc.isLoading || !menu.data) return <Loading />
   const a = acc.data!
-  const zones = menu.data.zones.filter((z) => z.active)
   const kindName = (k: string) => (k === 'dine' ? t('في المطعم', 'Dine in') : k === 'takeaway' ? t('تيك أواي', 'Takeaway') : t('ديليفري', 'Delivery'))
   const act = async (fn: () => Promise<unknown>, ok?: string) => {
     setBusy(true)
@@ -72,13 +73,15 @@ export default function Account() {
               <input className="input" placeholder={t('البيت', 'Home')} value={ad.label} onChange={(e) => setForm({ ...form, addresses: form.addresses.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} />
               <input className="input" placeholder={t('العنوان بالتفصيل', 'Full address')} value={ad.address} onChange={(e) => setForm({ ...form, addresses: form.addresses.map((x, j) => j === i ? { ...x, address: e.target.value } : x) })} />
               <div className="flex gap-2">
-                <select className="input" value={ad.zone_id ?? ''} aria-label={t('المسافة', 'Distance')} onChange={(e) => setForm({ ...form, addresses: form.addresses.map((x, j) => j === i ? { ...x, zone_id: +e.target.value } : x) })}>
-                  {zones.map((z) => <option key={z.id} value={z.id}>{nm(z)}</option>)}</select>
-                <button className="btn btn-sm" aria-label={t('امسح', 'Remove')} onClick={() => setForm({ ...form, addresses: form.addresses.filter((_, j) => j !== i) })}>×</button>
+                <button className={`btn btn-sm ${ad.lat != null ? '' : 'btn-acc'}`} onClick={() => setMapFor(mapFor === i ? null : i)}>{ad.lat != null ? t('📍 المكان', '📍 Spot') : t('📍 حدد المكان', '📍 Set spot')}</button>
+                <button className="btn btn-sm" aria-label={t('امسح', 'Remove')} onClick={() => { setMapFor(null); setForm({ ...form, addresses: form.addresses.filter((_, j) => j !== i) }) }}>×</button>
               </div>
+              {mapFor === i && <div className="sm:col-span-3"><MapPicker value={ad.lat != null && ad.lng != null ? { lat: ad.lat, lng: ad.lng } : null} height={220}
+                home={menu.data.settings.restaurant_lat != null && menu.data.settings.restaurant_lng != null ? { lat: menu.data.settings.restaurant_lat, lng: menu.data.settings.restaurant_lng } : null}
+                onChange={(pin) => setForm((f) => ({ ...f, addresses: f.addresses.map((x, j) => j === i ? { ...x, ...pin } : x) }))} /></div>}
             </div>
           ))}
-          <button className="btn btn-sm justify-self-start" disabled={form.addresses.length >= 10} onClick={() => setForm({ ...form, addresses: [...form.addresses, { label: '', address: '', zone_id: zones[0]?.id ?? null }] })}>{t('+ عنوان', '+ Address')}</button>
+          <button className="btn btn-sm justify-self-start" disabled={form.addresses.length >= 10} onClick={() => setForm({ ...form, addresses: [...form.addresses, { label: '', address: '', lat: null, lng: null }] })}>{t('+ عنوان', '+ Address')}</button>
           <div className="flex gap-2">
             <button className="btn btn-pri flex-1" disabled={busy} onClick={() => act(() => saveProfile({ ...form, addresses: form.addresses.filter((x) => x.address.trim()) }), t('اتحفظ', 'Saved'))}>{t('احفظ', 'Save')}</button>
             <button className="btn" disabled={busy} onClick={() => act(signOut)}>{t('خروج', 'Sign out')}</button>

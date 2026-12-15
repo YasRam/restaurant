@@ -48,7 +48,8 @@ export function HandCard({ s, snap, menu, now, run, as }: {
             {t('واتساب', 'WhatsApp')}</a>
         </div>
       )}
-      {s.kind === 'delivery' && <div className="text-sm">{s.address} <span className="text-xs text-mut">· {nm(menu.zones.find((z) => z.id === s.zone_id))}</span></div>}
+      {s.kind === 'delivery' && <div className="text-sm">{s.address} <span className="text-xs text-mut">· {s.distance_km != null ? `${s.distance_km} ${t('كم', 'km')}` : nm(menu.zones.find((z) => z.id === s.zone_id))}</span>
+        {s.lat != null && s.lng != null && <a className="btn btn-sm ms-2" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lng}`}>{t('🗺️ الخريطة', '🗺️ Map')}</a>}</div>}
       {s.kind === 'takeaway' && s.pickup_offset > 0 && <div className="text-xs text-mut">{t('الاستلام بعد ', 'Pickup in ')}{minutes(s.pickup_offset, lang)} {t('من الطلب', 'from ordering')}</div>}
       <div className="text-xs text-mut">{its.map((i) => `${i.qty}× ${nm(menu.byId[i.item_id])}`).join('، ')}</div>
       <div className="flex justify-between items-center text-sm gap-2">

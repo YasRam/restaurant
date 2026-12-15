@@ -34,7 +34,7 @@ export function useMenu() {
       const s = settings[0]
       return {
         settings: { ...s, vat_pct: Number(s.vat_pct), service_pct: Number(s.service_pct) },
-        zones: zones.map((z) => ({ ...z, fee: Number(z.fee) })), categories, items: full,
+        zones: zones.map((z) => ({ ...z, fee: Number(z.fee), max_km: z.max_km == null ? null : Number(z.max_km) })), categories, items: full,
         byId: Object.fromEntries(full.map((i) => [i.id, i])),
       }
     },
@@ -96,7 +96,7 @@ function normalize(s: Snapshot): Snapshot {
   return {
     ...s,
     sessions: s.sessions.map((x) => ({
-      ...x, zone_fee: x.zone_fee == null ? null : num(x.zone_fee), paid_total: num(x.paid_total),
+      ...x, zone_fee: x.zone_fee == null ? null : num(x.zone_fee), distance_km: x.distance_km == null ? null : num(x.distance_km), paid_total: num(x.paid_total),
       bill: {
         ...x.bill, subtotal: num(x.bill.subtotal), vat: num(x.bill.vat), service: num(x.bill.service), fee: num(x.bill.fee), total: num(x.bill.total),
         guests: Object.fromEntries(Object.entries(x.bill.guests ?? {}).map(([k, v]) => [k, { sub: num(v.sub), share: num(v.share) }])),

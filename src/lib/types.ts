@@ -9,8 +9,9 @@ export interface Named { name_ar: string; name_en: string }
 export interface Settings {
   id: 1; restaurant_name: string; vat_pct: number; service_pct: number; max_devices: number; currency: string; timezone: string; cash_handler: 'waiter' | 'cashier'
   online_payments: boolean; rate_roles: Role[]; max_open_orders: number
+  restaurant_lat: number | null; restaurant_lng: number | null; road_factor: number
 }
-export interface Zone extends Named { id: number; fee: number; drive_min: number; sort: number; active: boolean }
+export interface Zone extends Named { id: number; fee: number; drive_min: number; sort: number; active: boolean; max_km: number | null }
 export interface Category extends Named { id: number; course: number; sort: number; active: boolean }
 export interface Stage extends Named { id: number; item_id: string; minutes: number; sort: number }
 export interface Ingredient extends Named { id: number; item_id: string; is_core: boolean; sort: number }
@@ -35,6 +36,7 @@ export interface Session {
   status: 'open' | 'closed' | 'cancelled'; split_mode: 'together' | 'each'; tax_split: 'by_order' | 'equal'
   bill_requested: boolean; customer_name: string | null; customer_phone: string | null; address: string | null
   zone_id: number | null; zone_fee: number | null; drive_min: number | null; pickup_offset: number
+  lat: number | null; lng: number | null; distance_km: number | null
   rider_id: string | null; out_at: string | null; opened_at: string; closed_at: string | null; total: number | null
   confirmed_at: string | null; bill: Bill; fully_paid: boolean; paid_total: number
 }

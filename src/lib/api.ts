@@ -31,6 +31,10 @@ const ERRORS: Record<string, [string, string]> = {
   bad_phone: ['اكتب رقم موبايل صحيح', 'Enter a valid mobile number'],
   bad_address: ['اكتب العنوان بالتفصيل', 'Enter the full address'],
   bad_zone: ['اختار المسافة', 'Choose a distance'],
+  bad_location: ['حدد مكانك على الخريطة', 'Set your location on the map'],
+  too_far: ['المكان ده بعيد عن منطقة التوصيل', 'This spot is outside our delivery area'],
+  no_restaurant_location: ['المطعم لسه محددش مكانه، الديليفري مش متاح دلوقتي', 'Delivery is not available yet'],
+  bad_km: ['اكتب المسافة بالكيلو', 'Enter the distance in km'],
   dine_only: ['ده في الصالة بس', 'Dine-in only'],
   stages_required: ['ضيف مرحلة تحضير واحدة على الأقل', 'Add at least one preparation stage'],
   name_required: ['اكتب الاسم بالعربي', 'Enter the Arabic name'],
@@ -75,10 +79,11 @@ export const api = {
   // customers
   tableInfo: (code: string) => rpc<TableInfo>('table_info', { p_code: code }),
   joinTable: (code: string, name: string) => rpc<{ session_id: string; guest_id: string }>('join_table', { p_code: code, p_name: name }),
-  startOrder: (kind: Exclude<Kind, 'dine'>, name: string, phone: string, address: string | null, zoneId: number | null, pickupOffset: number) =>
+  startOrder: (kind: Exclude<Kind, 'dine'>, name: string, phone: string, address: string | null, pin: { lat: number; lng: number } | null, pickupOffset: number) =>
     rpc<{ session_id: string; guest_id: string; order_no: number }>('start_order', {
-      p_kind: kind, p_name: name, p_phone: phone, p_address: address, p_zone_id: zoneId, p_pickup_offset: pickupOffset,
+      p_kind: kind, p_name: name, p_phone: phone, p_address: address, p_lat: pin?.lat ?? null, p_lng: pin?.lng ?? null, p_pickup_offset: pickupOffset,
     }),
+  quote: (lat: number, lng: number) => rpc<Quote>('delivery_quote', { p_lat: lat, p_lng: lng }),
   placeOrder: (guestId: string, lines: CartLine[], courseMode: 'together' | 'courses') =>
     rpc<number>('place_order', { p_guest_id: guestId, p_items: cartToItems(lines), p_course_mode: courseMode }),
   callWaiter: (guestId: string, reason: string) => rpc('call_waiter', { p_guest_id: guestId, p_reason: reason }),
@@ -151,6 +156,8 @@ export interface OwnerStats {
   staff: Record<string, { rating: number; ratings: number }>
   settlements: { id: string; staff_id: string; amount: number; created_at: string }[]
 }
+
+export interface Quote { distance_km: number; zone_id: number; fee: number; drive_min: number; name_ar: string; name_en: string }
 
 export interface StaffStats {
   tables: number; guests: number; calls: number; avg_call_min: number | null; served: number; orders_taken: number

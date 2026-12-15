@@ -3,10 +3,11 @@
 insert into public.settings (id, restaurant_name, vat_pct, service_pct, max_devices)
 values (1, 'سُفرة', 14, 12, 5) on conflict (id) do nothing;
 
-insert into public.zones (name_ar, name_en, fee, drive_min, sort) values
-  ('قريب، لحد 3 كم', 'Near, up to 3 km', 20, 10, 1),
-  ('متوسط، من 3 لـ 7 كم', 'Mid, 3 to 7 km', 35, 20, 2),
-  ('بعيد، من 7 لـ 12 كم', 'Far, 7 to 12 km', 50, 30, 3);
+-- delivery price tiers by distance (the owner sets the restaurant pin in Settings)
+insert into public.zones (name_ar, name_en, fee, drive_min, sort, max_km) values
+  ('لحد 3 كم', 'Up to 3 km', 20, 10, 1, 3),
+  ('لحد 7 كم', 'Up to 7 km', 35, 20, 2, 7),
+  ('لحد 12 كم', 'Up to 12 km', 50, 30, 3, 12);
 
 insert into public.dining_tables (label, seats, area_ar, area_en) values
   (1, 2, 'نافذة', 'Window'), (2, 4, 'نافذة', 'Window'), (3, 2, 'نافذة', 'Window'),

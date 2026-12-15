@@ -3,7 +3,7 @@ import { supabase, ensureUser, resetUser } from './supabase'
 import { rpc } from './api'
 import type { Kind } from './types'
 
-export interface Address { label: string; address: string; zone_id: number | null }
+export interface Address { label: string; address: string; lat?: number | null; lng?: number | null }
 export interface Profile { name?: string | null; phone?: string | null; addresses?: Address[] }
 export interface PastOrder {
   session_id: string; guest_id: string; kind: Kind; order_no: number; status: 'open' | 'closed' | 'cancelled'

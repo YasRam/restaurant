@@ -19,7 +19,7 @@ exception when others then
   if p_msg is not null and sqlerrm not like '%'||p_msg||'%' then raise exception 'wrong error for %: got %', p_sql, sqlerrm; end if;
   return 'ok-fail: '||sqlerrm; end $$;
 grant execute on function public.t_expect_fail(text,text) to authenticated;
-update settings set online_payments = true;
+update settings set online_payments = true, restaurant_lat = 31.2001, restaurant_lng = 29.9187;
 select code as t2code from dining_tables where label=2 \gset
 select code as t5code from dining_tables where label=5 \gset
 
@@ -116,7 +116,8 @@ select t_expect_fail(format('select place_order(%L, %L::jsonb)', :'g1', '[{"item
 \echo '--- delivery'
 reset role; select set_config('request.jwt.claims', json_build_object('sub',:c3,'role','authenticated')::text, false); set role authenticated;
 select t_expect_fail('select start_order(''delivery'',''هالة'',''0100'')','bad_phone');
-select start_order('delivery','هالة','0100 555 0142','12 ش الجيش، الدور 3',2,0) as d \gset
+select start_order('delivery','هالة','0100 555 0142','12 ش الجيش، الدور 3',31.2301,29.9187,0) as d \gset
+select 'delivery quote '||(:'d'::jsonb->'quote')::text;
 select :'d'::jsonb->>'session_id' as sd, :'d'::jsonb->>'guest_id' as gd \gset
 select place_order(:'gd','[{"item_id":"20000000-0000-4000-8000-000000000005","qty":2}]');
 reset role; select set_config('request.jwt.claims', json_build_object('sub',:dchef,'role','authenticated')::text, false); set role authenticated;
@@ -139,7 +140,7 @@ select 'rider debt '||(live_snapshot()->'debts'->>'10000000-0000-4000-8000-00000
 
 \echo '--- takeaway'
 reset role; select set_config('request.jwt.claims', json_build_object('sub',:c3,'role','authenticated')::text, false); set role authenticated;
-select start_order('takeaway','سامح','0122 555 0188',null,null,30) as t \gset
+select start_order('takeaway','سامح','0122 555 0188',null,null,null,30) as t \gset
 select :'t'::jsonb->>'session_id' as st, :'t'::jsonb->>'guest_id' as gt \gset
 select place_order(:'gt','[{"item_id":"20000000-0000-4000-8000-000000000007"}]');
 select 'takeaway paid online '||pay_online_demo(:'gt', true);
@@ -217,7 +218,7 @@ select close_session(:'sk');
 select 'cashier debt '||app.debt('10000000-0000-4000-8000-000000000009');
 \echo '--- rider pays cashier, cashier pays owner'
 reset role; select set_config('request.jwt.claims', json_build_object('sub',:c3,'role','authenticated')::text, false); set role authenticated;
-select start_order('delivery','نور','0100 555 0199','5 ش فؤاد، الدور 2',1,0) as d2 \gset
+select start_order('delivery','نور','0100 555 0199','5 ش فؤاد، الدور 2',31.2101,29.9187,0) as d2 \gset
 select :'d2'::jsonb->>'session_id' as sd2, :'d2'::jsonb->>'guest_id' as gd2 \gset
 select place_order(:'gd2','[{"item_id":"20000000-0000-4000-8000-000000000001"}]');
 reset role; update order_items set status='ready' where session_id=:'sd2';
@@ -329,3 +330,17 @@ reset role;
 select 'after reset: needs pin '||needs_pin||', devices '||(select count(*) from device_logins where staff_id=:'newbie') from staff_public where id=:'newbie';
 \echo ALL FIRST PIN FLOWS PASSED
 
+\echo '--- delivery by location'
+select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4000-8000-000000000011','role','authenticated')::text, false); set role authenticated;
+select 'near '||(delivery_quote(31.2101, 29.9187)->>'distance_km')||' km fee '||(delivery_quote(31.2101, 29.9187)->>'fee');
+select 'mid '||(delivery_quote(31.2301, 29.9187)->>'distance_km')||' km fee '||(delivery_quote(31.2301, 29.9187)->>'fee');
+select t_expect_fail('select delivery_quote(31.40, 29.9187)','too_far');
+select t_expect_fail('select start_order(''delivery'',''بعيد'',''0109 555 0000'',''ش بعيد جداً'',31.40,29.9187)','too_far');
+select t_expect_fail('select start_order(''delivery'',''مفيش'',''0109 555 0001'',''ش بدون مكان'')','bad_location');
+reset role;
+select 'stored distance '||distance_km||' lat '||lat from sessions where customer_name='نور';
+update settings set restaurant_lat = null;
+select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4000-8000-000000000011','role','authenticated')::text, false); set role authenticated;
+select t_expect_fail('select delivery_quote(31.21, 29.91)','no_restaurant_location');
+reset role;
+\echo ALL LOCATION FLOWS PASSED
