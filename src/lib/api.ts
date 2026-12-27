@@ -162,7 +162,7 @@ export interface TableInfo {
 export interface OwnerStats {
   kpis: { orders: number; dine_guests: number; revenue: number; items: number; avg_stay: number; food_rating: number | null; staff_rating: number | null
     food_ratings: number; staff_ratings: number; open_orders: number; in_kitchen: number; calls: number }
-  recent_ratings: { at: string; kind: 'food' | 'staff'; target: string; stars: number }[]
+  recent_ratings?: { at: string; kind: 'food' | 'staff'; target: string; stars: number }[]
   channels: Partial<Record<Kind, { orders: number; revenue: number; avg_minutes: number }>>
   tables: { table_id: number; label: number; area_ar: string; area_en: string; visits: number; avg_guests: number; avg_stay: number; revenue: number }[]
   hours: Record<string, { orders: number; people: number }>

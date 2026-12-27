@@ -82,9 +82,9 @@ export default function Dashboard() {
           [t('متوسط القعدة', 'Avg stay'), minutes(Number(k.avg_stay), lang)],
           [t('تقييم الأكل', 'Food rating'), k.food_rating ? `★ ${Number(k.food_rating).toFixed(1)} (${k.food_ratings})` : '—'],
           [t('تقييم الفريق', 'Team rating'), k.staff_rating ? `★ ${Number(k.staff_rating).toFixed(1)} (${k.staff_ratings})` : '—'],
-          [t('أوردرات مفتوحة دلوقتي', 'Open orders now'), k.open_orders],
-          [t('أطباق في المطبخ', 'Dishes in the kitchen'), k.in_kitchen],
-          [t('نداءات للويتر', 'Waiter calls'), k.calls],
+          [t('أوردرات مفتوحة دلوقتي', 'Open orders now'), k.open_orders ?? '—'],
+          [t('أطباق في المطبخ', 'Dishes in the kitchen'), k.in_kitchen ?? '—'],
+          [t('نداءات للويتر', 'Waiter calls'), k.calls ?? '—'],
           [t(`قاعدين دلوقتي على ${liveDine.length} ترابيزة`, `In now at ${liveDine.length} tables`), snap.guests.filter((g) => liveDine.some((x) => x.id === g.session_id)).length],
         ] as const).map(([a, b]) => <div key={a} className="bg-soft rounded-2xl px-4 py-3"><span className="text-xs text-mut">{a}</span><b className="block font-display font-normal text-[clamp(22px,2.6vw,32px)] leading-tight tabular-nums break-words">{b}</b></div>)}
       </div>
@@ -161,7 +161,7 @@ export default function Dashboard() {
       </div>
 
       <section data-tour="od-ratings" className="card"><h2 className="text-[22px] mb-2">{t('آخر التقييمات', 'Latest ratings')}</h2>
-        {s.recent_ratings.length ? <div className="grid gap-1">{s.recent_ratings.map((r, i) => {
+        {s.recent_ratings?.length ? <div className="grid gap-1">{s.recent_ratings.map((r, i) => {
           const who = r.kind === 'food' ? nm(menu.data!.byId[r.target]) : nm((staff.data ?? []).find((p) => p.id === r.target))
           return <div key={i} className="flex justify-between gap-2 text-sm border-b border-line last:border-0 py-1">
             <span>{r.kind === 'food' ? '🍽️' : '🙋'} {who}</span>
