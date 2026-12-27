@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { boot } from './boot'
 import { Brand, LangButton, StaffShell, type AppKey } from '../components/Shell'
 import StaffLogin from '../pages/StaffLogin'
+import Guide from '../pages/Guide'
 
 function LoginFrame() {
   return (
@@ -18,7 +19,7 @@ export function mountStaff(app: AppKey, screens: ReactNode) {
   boot(
     <Routes>
       <Route element={<LoginFrame />}><Route path="/login" element={<StaffLogin app={app} />} /></Route>
-      <Route element={<StaffShell app={app} />}>{screens}</Route>
+      <Route element={<StaffShell app={app} />}><Route path="/guide" element={<Guide app={app} />} />{screens}</Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>,
     `/${app}`,

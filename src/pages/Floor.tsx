@@ -64,7 +64,7 @@ export default function Floor() {
         {(waiterCash || (snap.debts[me] ?? 0) > 0) && <div className="card flex items-center gap-3 py-2"><span className="label">{t('كاش معاك (دين عليك)', 'Cash on you (owed)')}</span><span className="font-display text-3xl text-tom num">{money(snap.debts[me] ?? 0, lang)}</span></div>}
       </div>
       <div className="board">
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('النداءات', 'Calls')}<Badge n={calls.filter((c) => c.status === 'open').length} /></h2>
+        <section data-tour="f-calls" className="col"><h2 className="text-2xl flex justify-between">{t('النداءات', 'Calls')}<Badge n={calls.filter((c) => c.status === 'open').length} /></h2>
           {calls.length ? calls.map((c) => {
             const w = staff.data?.find((p) => p.id === c.waiter_id)
             const tb = tables.data?.find((x) => x.label === tableOf(c.session_id))
@@ -82,7 +82,7 @@ export default function Floor() {
             )
           }) : <p className="text-sm text-mut">{t('مفيش نداءات', 'No calls')}</p>}
         </section>
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('جاهز للتقديم', 'Ready to serve')}<Badge n={ready.length} /></h2>
+        <section data-tour="f-ready" className="col"><h2 className="text-2xl flex justify-between">{t('جاهز للتقديم', 'Ready to serve')}<Badge n={ready.length} /></h2>
           {ready.length ? ready.map((o) => (
             <article key={o.id} className="ticket">
               <div className="flex justify-between items-baseline"><span className="font-display text-[26px] leading-none">{t('ترابيزة ', 'Table ')}{tableOf(o.session_id)}</span><span className="text-xs text-mut">{ago(o.ready_at, now, lang)}</span></div>
@@ -95,13 +95,13 @@ export default function Floor() {
         {waiterCash && <PendingOrders snap={snap} menu={m} now={now} run={run} />}
         {waiterCash && <CashQueue snap={snap} run={run} />}
         {waiterCash && (
-          <section className="col"><h2 className="text-2xl flex justify-between">{t('تيك أواي', 'Takeaway')}<Badge n={takes.filter((s) => stepOf(snap, s.id) === 2).length} /></h2>
+          <section data-tour="f-take" className="col"><h2 className="text-2xl flex justify-between">{t('تيك أواي', 'Takeaway')}<Badge n={takes.filter((s) => stepOf(snap, s.id) === 2).length} /></h2>
             {takes.length ? takes.map((s) => <HandCard key={s.id} s={s} snap={snap} menu={m} now={now} run={run} as="waiter" />) : <p className="text-sm text-mut">—</p>}
           </section>
         )}
       </div>
 
-      <section className="mt-8"><h2 className="text-[26px] mb-3">{t('الترابيزات', 'Tables')}</h2>
+      <section data-tour="f-tables" className="mt-8"><h2 className="text-[26px] mb-3">{t('الترابيزات', 'Tables')}</h2>
         <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(124px, 1fr))' }}>
           {tables.data?.filter((x) => x.active).map((tb) => {
             const s = snap.sessions.find((x) => x.table_id === tb.id && x.kind === 'dine')

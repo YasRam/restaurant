@@ -11,7 +11,7 @@ export function KitchenMessages({ snap, menu, now, run }: { snap: Snapshot; menu
   const staff = useStaff()
   const open = snap.messages.filter((m) => m.answer == null)
   return (
-    <section className="col"><h2 className="text-2xl flex justify-between">{t('رسايل المطبخ', 'From the kitchen')}<Badge n={open.length} /></h2>
+    <section data-tour="kitchen-msgs" className="col"><h2 className="text-2xl flex justify-between">{t('رسايل المطبخ', 'From the kitchen')}<Badge n={open.length} /></h2>
       {open.length ? open.map((m) => {
         const oi = snap.items.find((i) => i.id === m.order_item_id)
         const s = snap.sessions.find((x) => x.id === m.session_id)

@@ -62,11 +62,11 @@ export default function Kitchen() {
             options={[['auto', t('تلقائي بالوقت', 'Auto by time')], ['manual', t('أنا اللي أحركها', 'Manual')]]} /></div>
       </div>
       <div className="board">
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('طلبات جديدة', 'New')}<Badge n={queued.length} /></h2>
+        <section data-tour="k-new" className="col"><h2 className="text-2xl flex justify-between">{t('طلبات جديدة', 'New')}<Badge n={queued.length} /></h2>
           {queued.length ? queued.map((o) => <Ticket key={o.id} o={o} snap={snap} m={m} now={now} kind="queued" run={run} onMsg={setMsgFor} />) : <p className="text-sm text-mut">{t('مفيش طلبات مستنية', 'Nothing waiting')}</p>}</section>
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('شغال معايا', 'On my station')}<Badge n={mine.length} tone="herb" /></h2>
+        <section data-tour="k-mine" className="col"><h2 className="text-2xl flex justify-between">{t('شغال معايا', 'On my station')}<Badge n={mine.length} tone="herb" /></h2>
           {mine.length ? mine.map((o) => <Ticket key={o.id} o={o} snap={snap} m={m} now={now} kind="mine" run={run} onMsg={setMsgFor} />) : <p className="text-sm text-mut">{t('اختار طلب وابدأ فيه، وتقدر تشتغل في أكتر من واحد مع بعض.', 'Pick an order to start. You can run several at once.')}</p>}</section>
-        <section className="col"><h2 className="text-2xl">{t('مع شيف تاني', 'Other chefs')}</h2>
+        <section data-tour="k-other" className="col"><h2 className="text-2xl">{t('مع شيف تاني', 'Other chefs')}</h2>
           {others.length ? others.map((o) => <Ticket key={o.id} o={o} snap={snap} m={m} now={now} kind="other" run={run} onMsg={setMsgFor} />) : <p className="text-sm text-mut">—</p>}
           <h2 className="text-2xl mt-2">{t('جاهز', 'Ready')}</h2>
           {ready.length ? ready.map((o) => <Ticket key={o.id} o={o} snap={snap} m={m} now={now} kind="ready" run={run} onMsg={setMsgFor} />) : <p className="text-sm text-mut">—</p>}</section>

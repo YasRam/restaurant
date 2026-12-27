@@ -10,7 +10,7 @@ export function CashQueue({ snap, run }: { snap: Snapshot; run: (fn: () => Promi
   const dine = new Map(snap.sessions.filter((s) => s.kind === 'dine').map((s) => [s.id, s]))
   const cash = snap.payments.filter((p) => p.status === 'pending' && dine.has(p.session_id))
   return (
-    <section className="col"><h2 className="text-2xl flex justify-between">{t('كاش مستني تحصيل', 'Cash to collect')}<Badge n={cash.length} /></h2>
+    <section data-tour="cash-queue" className="col"><h2 className="text-2xl flex justify-between">{t('كاش مستني تحصيل', 'Cash to collect')}<Badge n={cash.length} /></h2>
       {cash.length ? cash.map((p) => {
         const g = snap.guests.find((x) => x.id === p.guest_id)
         return (

@@ -33,9 +33,9 @@ export default function Delivery() {
         <div className="card flex items-center gap-3 py-2"><span className="label">{t('كاش معاك (دين عليك)', 'Cash on you (owed)')}</span><span className="font-display text-3xl text-tom num">{money(snap.debts[me] ?? 0, lang)}</span></div>
       </div>
       <div className="board">
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('جاهز للتوصيل', 'Ready to go')}<Badge n={ready.length} /></h2>{ready.length ? ready.map(card) : <p className="text-sm text-mut">{t('مفيش أوردرات جاهزة', 'Nothing ready')}</p>}</section>
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('معايا في الطريق', 'With me')}<Badge n={mine.length} tone="herb" /></h2>{mine.length ? mine.map(card) : <p className="text-sm text-mut">—</p>}</section>
-        <section className="col"><h2 className="text-2xl">{t('لسه في المطبخ', 'Still cooking')}</h2>{cooking.length ? cooking.map(card) : <p className="text-sm text-mut">—</p>}
+        <section data-tour="d-ready" className="col"><h2 className="text-2xl flex justify-between">{t('جاهز للتوصيل', 'Ready to go')}<Badge n={ready.length} /></h2>{ready.length ? ready.map(card) : <p className="text-sm text-mut">{t('مفيش أوردرات جاهزة', 'Nothing ready')}</p>}</section>
+        <section data-tour="d-mine" className="col"><h2 className="text-2xl flex justify-between">{t('معايا في الطريق', 'With me')}<Badge n={mine.length} tone="herb" /></h2>{mine.length ? mine.map(card) : <p className="text-sm text-mut">—</p>}</section>
+        <section data-tour="d-cooking" className="col"><h2 className="text-2xl">{t('لسه في المطبخ', 'Still cooking')}</h2>{cooking.length ? cooking.map(card) : <p className="text-sm text-mut">—</p>}
           {others.length > 0 && <><h2 className="text-2xl mt-2">{t('مع طيار تاني', 'With another rider')}</h2>{others.map(card)}</>}</section>
       </div>
       <p className="text-xs text-mut mt-4">{t('أي كاش تحصّله من العميل بيتسجل دين عليك لحد ما تسلّمه لصاحب المطعم.', 'Cash you collect is recorded as owed by you until you hand it to the owner.')}</p>

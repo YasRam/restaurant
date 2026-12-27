@@ -10,7 +10,7 @@ export function PendingOrders({ snap, menu, now, run }: { snap: Snapshot; menu: 
   const { t, nm, lang } = useLang()
   const list = snap.sessions.filter((s) => s.kind !== 'dine' && !s.confirmed_at && snap.items.some((i) => i.session_id === s.id && i.status !== 'cancelled'))
   return (
-    <section className="col"><h2 className="text-2xl flex justify-between">{t('أوردرات محتاجة تأكيد', 'To confirm')}<Badge n={list.length} /></h2>
+    <section data-tour="confirm" className="col"><h2 className="text-2xl flex justify-between">{t('أوردرات محتاجة تأكيد', 'To confirm')}<Badge n={list.length} /></h2>
       {list.length ? list.map((s) => {
         const its = snap.items.filter((i) => i.session_id === s.id && i.status !== 'cancelled')
         return (

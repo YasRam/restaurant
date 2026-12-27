@@ -1,4 +1,5 @@
-import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
@@ -6,6 +7,7 @@ import { api, errorText } from '../lib/api'
 import { useLive, useMenu, useStaff } from '../hooks/data'
 import { Avatar, Badge, Loading } from './ui'
 import type { Role, Snapshot } from '../lib/types'
+import { startTour, tourSeen } from './Tour'
 
 /** each role's own app */
 export const HOME: Record<Role, string> = {
@@ -84,6 +86,14 @@ export function StaffShell({ app }: { app: AppKey }) {
   const staff = useStaff()
   const qc = useQueryClient()
   const loc = useLocation()
+  const realId = live.data?.snap?.me.real_staff_id
+  const onGuide = loc.pathname.startsWith('/guide')
+  // first visit of this app by this person: walk them through the screen once
+  useEffect(() => {
+    if (!realId || onGuide || tourSeen(app, realId)) return
+    const id = setTimeout(() => startTour(app, realId, lang), 900)
+    return () => clearTimeout(id)
+  }, [realId, onGuide, app, lang])
   if (live.isLoading) return <Loading />
   const snap = live.data?.snap
   if (!snap?.me.real_staff_id) return <Navigate to="/login" replace />
@@ -113,7 +123,7 @@ export function StaffShell({ app }: { app: AppKey }) {
     <>
       <header className="bg-sun text-sunk px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-2 sticky top-0 z-20 print:hidden">
         <Brand />
-        <nav className="flex gap-1.5 overflow-x-auto order-3 basis-full md:order-none md:basis-auto md:flex-1" aria-label={t('الشاشات', 'Screens')}>
+        <nav data-tour="s-apps" className="flex gap-1.5 overflow-x-auto order-3 basis-full md:order-none md:basis-auto md:flex-1" aria-label={t('الشاشات', 'Screens')}>
           {mine.map(([k, label]) => (
             <a key={k} href={`/${k}/`} className={`shrink-0 rounded-full px-4 min-h-[40px] inline-flex items-center font-semibold ${k === app ? 'bg-sunk text-[#ffe7b0]' : 'bg-white/50'}`}>
               {label}<Badge n={c[k]} />
@@ -122,12 +132,14 @@ export function StaffShell({ app }: { app: AppKey }) {
         </nav>
         <div className="flex items-center gap-2 ms-auto">
           {person && <span className="hidden sm:flex items-center gap-2 text-sm font-semibold"><Avatar person={person} size={32} />{nm(person)}</span>}
+          <Link to="/guide" data-tour="s-help" aria-label={t('الشرح', 'Guide')} title={t('الشرح', 'Guide')}
+            className="border-[1.5px] border-sunk/35 rounded-full w-[38px] min-h-[38px] inline-flex items-center justify-center text-lg font-bold">{lang === 'ar' ? '؟' : '?'}</Link>
           <LangButton />
           <button className="border-[1.5px] border-sunk/35 rounded-full px-3 min-h-[38px] text-sm font-semibold" onClick={logout}>{t('خروج', 'Sign out')}</button>
         </div>
       </header>
       {canSwitch && (
-        <div className="bg-sunk text-[#ffe7b0] px-4 py-2 flex items-center gap-2 overflow-x-auto text-sm sticky top-[56px] z-10 print:hidden">
+        <div data-tour="s-viewas" className="bg-sunk text-[#ffe7b0] px-4 py-2 flex items-center gap-2 overflow-x-auto text-sm sticky top-[56px] z-10 print:hidden">
           <span className="font-semibold shrink-0">{t('تشوف كـ:', 'View as:')}</span>
           <button onClick={() => actAs(null, HOME[me.real_role as Role])}
             className={`shrink-0 rounded-full px-3 min-h-[34px] ${me.staff_id === me.real_staff_id && !(app === 'owner' && loc.pathname.startsWith('/view')) ? 'bg-sun text-sunk' : 'bg-white/10'}`}>{t('أنا', 'Me')}</button>

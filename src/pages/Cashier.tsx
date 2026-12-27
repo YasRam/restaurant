@@ -44,7 +44,7 @@ export default function Cashier() {
         <div className="card flex items-center gap-3 py-2"><span className="label">{t('الكاش معاك (دين عليك)', 'Cash on you (owed)')}</span><span className="font-display text-3xl text-tom num">{money(snap.debts[me] ?? 0, lang)}</span></div>
       </div>
       <div className="board">
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('طالبين الحساب', 'Asking for the bill')}<Badge n={wanting.length} /></h2>
+        <section data-tour="c-bill" className="col"><h2 className="text-2xl flex justify-between">{t('طالبين الحساب', 'Asking for the bill')}<Badge n={wanting.length} /></h2>
           {wanting.length ? wanting.map((s) => (
             <article key={s.id} className={`ticket ${s.fully_paid ? '' : 'ticket-hot'}`}>
               <div className="flex justify-between items-baseline"><span className="font-display text-[26px] leading-none">{t('ترابيزة ', 'Table ')}{s.table_label}</span><span className="text-xs text-mut">{ago(s.opened_at, now, lang)}</span></div>
@@ -56,10 +56,10 @@ export default function Cashier() {
         </section>
         <PendingOrders snap={snap} menu={menu.data!} now={now} run={run} />
         <CashQueue snap={snap} run={run} />
-        <section className="col"><h2 className="text-2xl flex justify-between">{t('تيك أواي', 'Takeaway')}<Badge n={takes.filter((s) => stepOf(snap, s.id) === 2).length} /></h2>
+        <section data-tour="c-take" className="col"><h2 className="text-2xl flex justify-between">{t('تيك أواي', 'Takeaway')}<Badge n={takes.filter((s) => stepOf(snap, s.id) === 2).length} /></h2>
           {takes.length ? takes.map((s) => <HandCard key={s.id} s={s} snap={snap} menu={menu.data!} now={now} run={run} as="cashier" />) : <p className="text-sm text-mut">—</p>}
         </section>
-        <section className="col"><h2 className="text-2xl">{t('كاش الطيارين', 'Riders’ cash')}</h2>
+        <section data-tour="c-riders" className="col"><h2 className="text-2xl">{t('كاش الطيارين', 'Riders’ cash')}</h2>
           {riders.length ? riders.map((p) => (
             <article key={p.id} className="ticket">
               <div className="flex items-center gap-2"><Avatar person={p} size={40} /><b>{nm(p)}</b><span className="ms-auto font-display text-2xl text-tom num">{money(snap.debts[p.id], lang)}</span></div>
@@ -69,7 +69,7 @@ export default function Cashier() {
         </section>
       </div>
       {otherOpen.length > 0 && (
-        <section className="mt-8"><h2 className="text-[26px] mb-3">{t('ترابيزات مفتوحة', 'Open tables')}</h2>
+        <section data-tour="c-tables" className="mt-8"><h2 className="text-[26px] mb-3">{t('ترابيزات مفتوحة', 'Open tables')}</h2>
           <div className="flex flex-wrap gap-2">{otherOpen.map((s) => (
             <button key={s.id} className="btn" onClick={() => setOpen(s.id)}>{t('ترابيزة ', 'Table ')}{s.table_label} · <span className="num">{money(s.bill.total, lang)}</span></button>
           ))}</div>
