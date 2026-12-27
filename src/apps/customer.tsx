@@ -5,7 +5,7 @@ import Home from '../pages/Home'
 import TableJoin from '../pages/TableJoin'
 import Order from '../pages/Order'
 import Account from '../pages/Account'
-import StaffPortal from '../pages/StaffPortal'
+import StaffLogin from '../pages/StaffLogin'
 
 boot(
   <Routes>
@@ -14,7 +14,7 @@ boot(
       <Route path="/t/:code" element={<TableJoin />} />
       <Route path="/o/:id" element={<Order />} />
       <Route path="/account" element={<Account />} />
-      <Route path="/staff" element={<StaffPortal />} />
+      <Route path="/staff" element={<StaffLogin />} />
       <Route path="*" element={<Home />} />
     </Route>
   </Routes>,

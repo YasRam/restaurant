@@ -3,21 +3,26 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
 import { api, errorText } from '../lib/api'
-import { useStaff } from '../hooks/data'
-import { APP_ROLES, HOME, type AppKey } from '../components/Shell'
+import { useLive, useStaff } from '../hooks/data'
+import { HOME } from '../components/Shell'
 import { Avatar, Loading } from '../components/ui'
 import type { Role, StaffPublic } from '../lib/types'
 
-export default function StaffLogin({ app }: { app: AppKey }) {
+/** one sign-in for everyone: pick yourself, type the PIN, land on your own app */
+export default function StaffLogin() {
   const { t, nm, lang } = useLang()
   const staff = useStaff()
+  const live = useLive()
   const qc = useQueryClient()
   const [who, setWho] = useState<StaffPublic | null>(null)
   const [pin, setPin] = useState('')
   const [busy, setBusy] = useState(false)
   // first sign-in: the person types a new PIN, then types it again
   const [first, setFirst] = useState<string | null>(null)
-  if (staff.isLoading) return <Loading />
+  const signedIn = live.data?.snap.me.real_staff_id ? live.data.snap.me.real_role : null
+  // already signed in on this device: straight to their own app
+  if (signedIn) { location.replace(HOME[signedIn as Role]); return <Loading /> }
+  if (staff.isLoading || live.isLoading) return <Loading />
   const role = (r: Role) => ({ owner: t('صاحب المطعم', 'Owner'), supervisor: t('مشرف التجربة', 'Demo supervisor'), chef: t('طباخ', 'Chef'), waiter: t('ويتر', 'Waiter'), cashier: t('كاشير', 'Cashier'), driver: t('طيار دليفري', 'Rider') }[r])
 
   const min = who?.role === 'owner' ? 6 : 4
@@ -30,8 +35,7 @@ export default function StaffLogin({ app }: { app: AppKey }) {
       const r = who.needs_pin ? await api.setFirstPin(who.id, p) : await api.login(who.id, p)
       if (!r.ok) { setPin(''); toast.error(t(`الـ PIN غلط، فاضل ${(r as { attempts_left?: number }).attempts_left} محاولات`, `Wrong PIN, ${(r as { attempts_left?: number }).attempts_left} tries left`)); return }
       await qc.invalidateQueries()
-      // land on this app when the role belongs here, otherwise on the person's own app
-      location.href = APP_ROLES[app].includes(r.role as Role) ? (app === 'owner' && r.role === 'supervisor' ? '/owner/view' : `/${app}/`) : HOME[r.role as Role]
+      location.href = HOME[r.role as Role]
     } catch (e) { setPin(''); setFirst(null); toast.error(errorText(e, lang)); await qc.invalidateQueries({ queryKey: ['staff'] }) } finally { setBusy(false) }
   }
   const press = (d: string) => { const p = (pin + d).slice(0, 8); setPin(p); if (p.length === 8) submit(p) }
@@ -41,7 +45,7 @@ export default function StaffLogin({ app }: { app: AppKey }) {
     <div>
       <h1 className="text-[40px] mb-4">{t('مين بيدخل؟', 'Who is signing in?')}</h1>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-        {staff.data?.filter((p) => p.active && (APP_ROLES[app].includes(p.role) || p.role === 'supervisor')).map((p) => (
+        {staff.data?.filter((p) => p.active).map((p) => (
           <button key={p.id} onClick={() => setWho(p)} className="card grid justify-items-center gap-1.5 hover:border-herb">
             <Avatar person={p} size={72} /><b>{nm(p)}</b><span className="text-xs text-mut">{role(p.role)}</span>
             {p.needs_pin && <span className="pill bg-sun/30 text-xs">{t('أول دخول', 'First sign-in')}</span>}

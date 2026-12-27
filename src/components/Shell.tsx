@@ -116,7 +116,7 @@ export function StaffShell({ app }: { app: AppKey }) {
   const logout = async () => {
     await api.logout().catch(() => undefined)
     await qc.invalidateQueries()
-    location.href = `/${app}/login`
+    location.href = '/staff'
   }
 
   return (
