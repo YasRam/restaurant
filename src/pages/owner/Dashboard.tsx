@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useLang } from '../../lib/i18n'
@@ -25,6 +25,13 @@ export default function Dashboard() {
   const menu = useMenu()
   const staff = useStaff()
   const qc = useQueryClient()
+  // every live change (an order, a dish, a rating) refreshes the numbers, at most every 10 seconds
+  const lastRefresh = useRef(0)
+  useEffect(() => {
+    if (!live.dataUpdatedAt || Date.now() - lastRefresh.current < 10_000) return
+    lastRefresh.current = Date.now()
+    qc.invalidateQueries({ queryKey: ['stats'] })
+  }, [live.dataUpdatedAt, qc])
   if (stats.isLoading || !menu.data || !live.data) return <Loading />
   if (stats.error || !stats.data) return <p className="text-tom">{errorText(stats.error, lang)}</p>
   const s = stats.data
@@ -61,7 +68,7 @@ export default function Dashboard() {
   return (
     <div className="grid gap-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[clamp(30px,5vw,44px)]">{tables[0]?.visits ? `${t('أكتر ترابيزة محبوبة: ', 'Most loved: ')}${t('ترابيزة ', 'Table ')}${tables[0].label}` : t('لسه مفيش طلبات مقفولة في الفترة دي', 'No closed orders in this period yet')}</h1>
+        <h1 data-tour="od-top" className="text-[clamp(30px,5vw,44px)]">{tables[0]?.visits ? `${t('أكتر ترابيزة محبوبة: ', 'Most loved: ')}${t('ترابيزة ', 'Table ')}${tables[0].label}` : t('لسه مفيش طلبات مقفولة في الفترة دي', 'No closed orders in this period yet')}</h1>
         <div className="flex flex-wrap gap-2"><Seg value={per} onChange={setPer} options={[['today', t('النهارده', 'Today')], ['week', t('آخر 7 أيام', '7 days')], ['month', t('آخر 30 يوم', '30 days')]]} />
           <button className="btn btn-sm" onClick={exportCsv}>{t('تصدير Excel', 'Export Excel')}</button></div>
       </div>
@@ -73,7 +80,11 @@ export default function Dashboard() {
           [t('الأصناف المطلوبة', 'Dishes ordered'), Number(k.items).toLocaleString('en-US')],
           [t('الإيراد', 'Revenue'), money(Number(k.revenue), lang)],
           [t('متوسط القعدة', 'Avg stay'), minutes(Number(k.avg_stay), lang)],
-          [t('تقييم الأكل', 'Food rating'), k.food_rating ? `★ ${Number(k.food_rating).toFixed(1)}` : '—'],
+          [t('تقييم الأكل', 'Food rating'), k.food_rating ? `★ ${Number(k.food_rating).toFixed(1)} (${k.food_ratings})` : '—'],
+          [t('تقييم الفريق', 'Team rating'), k.staff_rating ? `★ ${Number(k.staff_rating).toFixed(1)} (${k.staff_ratings})` : '—'],
+          [t('أوردرات مفتوحة دلوقتي', 'Open orders now'), k.open_orders],
+          [t('أطباق في المطبخ', 'Dishes in the kitchen'), k.in_kitchen],
+          [t('نداءات للويتر', 'Waiter calls'), k.calls],
           [t(`قاعدين دلوقتي على ${liveDine.length} ترابيزة`, `In now at ${liveDine.length} tables`), snap.guests.filter((g) => liveDine.some((x) => x.id === g.session_id)).length],
         ] as const).map(([a, b]) => <div key={a} className="bg-soft rounded-2xl px-4 py-3"><span className="text-xs text-mut">{a}</span><b className="block font-display font-normal text-[clamp(22px,2.6vw,32px)] leading-tight tabular-nums break-words">{b}</b></div>)}
       </div>
@@ -133,7 +144,7 @@ export default function Dashboard() {
       </section>
 
       <div className="grid gap-4 items-start" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))' }}>
-        <div className="card overflow-x-auto"><h2 className="text-[22px] mb-2">{t('الأكل وتقييمه', 'Dishes and ratings')}</h2>
+        <div data-tour="od-dishes" className="card overflow-x-auto"><h2 className="text-[22px] mb-2">{t('الأكل وتقييمه', 'Dishes and ratings')}</h2>
           <table className="w-full text-sm"><thead><tr className="text-mut"><th /><th className="text-start">{t('الصنف', 'Dish')}</th><th className="text-end">{t('اتطلب', 'Ordered')}</th><th className="text-end">{t('التقييم', 'Rating')}</th><th className="text-end">{t('الإيراد', 'Revenue')}</th></tr></thead>
             <tbody>{[...s.items].filter((x) => menu.data!.byId[x.item_id]).sort((a, b) => b.qty - a.qty).map((x) => (
               <tr key={x.item_id} className="border-t border-line"><td className="py-1.5 w-14"><DishPhoto path={menu.data!.byId[x.item_id].photo_path} className="!w-12" /></td>
@@ -141,7 +152,7 @@ export default function Dashboard() {
             ))}</tbody></table></div>
         <div className="card"><h2 className="text-[22px] mb-2">{t('الفريق والتقييمات', 'Team and ratings')}</h2>
           <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))' }}>
-            {(staff.data ?? []).filter((p) => ['chef', 'waiter', 'driver'].includes(p.role)).map((p) => {
+            {(staff.data ?? []).filter((p) => ['chef', 'waiter', 'driver', 'cashier'].includes(p.role)).map((p) => {
               const r = s.staff[p.id]
               return <div key={p.id} className="bg-soft rounded-2xl p-3 grid justify-items-center gap-1 text-center"><Avatar person={p} size={56} /><b>{nm(p)}</b>
                 <span className="num"><b>★ {r ? Number(r.rating).toFixed(1) : '—'}</b> <span className="text-xs text-mut">({r?.ratings ?? 0})</span></span></div>
@@ -149,7 +160,16 @@ export default function Dashboard() {
           </div></div>
       </div>
 
-      <section><h2 className="text-[26px] mb-3">{t('الكاش اللي مع الفريق', 'Cash held by staff')}</h2>
+      <section data-tour="od-ratings" className="card"><h2 className="text-[22px] mb-2">{t('آخر التقييمات', 'Latest ratings')}</h2>
+        {s.recent_ratings.length ? <div className="grid gap-1">{s.recent_ratings.map((r, i) => {
+          const who = r.kind === 'food' ? nm(menu.data!.byId[r.target]) : nm((staff.data ?? []).find((p) => p.id === r.target))
+          return <div key={i} className="flex justify-between gap-2 text-sm border-b border-line last:border-0 py-1">
+            <span>{r.kind === 'food' ? '🍽️' : '🙋'} {who}</span>
+            <span className="num"><b className="text-sun">{'★'.repeat(r.stars)}</b><span className="text-line">{'★'.repeat(5 - r.stars)}</span> <span className="text-xs text-mut">{ago(r.at, Date.now(), lang)}</span></span></div>
+        })}</div> : <p className="text-sm text-mut">{t('لسه مفيش تقييمات في الفترة دي', 'No ratings in this period yet')}</p>}
+      </section>
+
+      <section data-tour="od-cash"><h2 className="text-[26px] mb-3">{t('الكاش اللي مع الفريق', 'Cash held by staff')}</h2>
         <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
           {cashHolders.map((p) => {
             const d = snap.debts[p.id] ?? 0

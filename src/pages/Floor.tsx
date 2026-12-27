@@ -129,6 +129,7 @@ function TableSheet({ tableId, tables, snap, menu, onClose, run }: {
 }) {
   const { t } = useLang()
   const [ordering, setOrdering] = useState(false)
+  const [newGuest, setNewGuest] = useState<string | null>(null)
   const tb = tables.find((x) => x.id === tableId)
   const s = snap.sessions.find((x) => x.table_id === tableId && x.kind === 'dine')
   const title = `${t('ترابيزة ', 'Table ')}${tb?.label ?? ''}`
@@ -149,9 +150,19 @@ function TableSheet({ tableId, tables, snap, menu, onClose, run }: {
   const its = snap.items.filter((i) => i.session_id === s.id && i.status !== 'cancelled')
   return (
     <Sheet open onClose={onClose} title={title}>
-      <div className="flex flex-wrap gap-2 mb-3">{guests.map((g) => (
-        <span key={g.id} className="inline-flex items-center gap-1.5 bg-soft border border-line rounded-full ps-1 pe-3 py-0.5 text-sm">
-          <i className="w-6 h-6 rounded-full bg-herb text-white grid place-items-center not-italic font-bold text-xs">{initial(g.name)}</i>{g.name}</span>))}</div>
+      <div className="flex flex-wrap gap-2 mb-3 items-center">{guests.map((g) => (
+        <span key={g.id} className="inline-flex items-center gap-1.5 bg-soft border border-line rounded-full ps-1 pe-1 py-0.5 text-sm">
+          <i className="w-6 h-6 rounded-full bg-herb text-white grid place-items-center not-italic font-bold text-xs">{initial(g.name)}</i>{g.name}
+          {guests.length > 1 && <button className="w-6 h-6 rounded-full text-mut hover:bg-line" aria-label={`${t('شيل ', 'Remove ')}${g.name}`}
+            onClick={() => run(() => api.removeGuest(g.id), t('الضيف اتشال', 'Guest removed'))}>×</button>}</span>))}
+        {newGuest == null
+          ? <button className="btn btn-sm" onClick={() => setNewGuest('')}>{t('+ ضيف', '+ Guest')}</button>
+          : <span className="inline-flex gap-1.5">
+              <input className="input !min-h-[36px] w-32" autoFocus maxLength={40} placeholder={t('الاسم', 'Name')} value={newGuest} onChange={(e) => setNewGuest(e.target.value)} />
+              <button className="btn btn-sm btn-pri" onClick={() => run(async () => { await api.addGuest(s.id, newGuest); setNewGuest(null) }, t('الضيف اتضاف', 'Guest added'))}>{t('ضيف', 'Add')}</button>
+              <button className="btn btn-sm" onClick={() => setNewGuest(null)}>×</button>
+            </span>}
+      </div>
       <button className="btn btn-pri w-full" onClick={() => setOrdering(true)}>{t('اطلب للترابيزة', 'Order for this table')}</button>
       <div className="card mt-3"><ItemsEditor items={snap.items.filter((i) => i.session_id === s.id)} guests={guests} menu={menu} run={run} /></div>
       {tb && <details className="card mt-3"><summary className="cursor-pointer font-semibold">{t('كود الترابيزة لحد لسه جاي', 'Table code for someone joining')}</summary>
@@ -164,17 +175,21 @@ function TableSheet({ tableId, tables, snap, menu, onClose, run }: {
 function WaiterOrder({ s, snap, menu, title, onClose, run }: { s: Session; snap: Snapshot; menu: Menu; title: string; onClose: () => void; run: (fn: () => Promise<unknown>, ok?: string) => Promise<void> }) {
   const { t, nm, lang } = useLang()
   const guests = snap.guests.filter((g) => g.session_id === s.id)
-  const [who, setWho] = useState<string>(guests[0]?.id ?? '__new')
+  const [who, setWho] = useState<string>(guests.length > 1 ? '__table' : guests[0]?.id ?? '__new')
   const [newName, setNewName] = useState('')
   const [qty, setQty] = useState<Record<string, number>>({})
   const [note, setNote] = useState('')
+  // "the whole table": the dish goes on the first guest and is shared with everyone, so the bill splits it
+  const table = who === '__table'
   const lines: CartLine[] = Object.entries(qty).filter(([, n]) => n > 0).map(([id, n]) => ({
-    key: id, item_id: id, qty: n, modifier_ids: [], removed_ids: [], note, share_with: [], course: 3,
+    key: id, item_id: id, qty: n, modifier_ids: [], removed_ids: [], note, share_with: table ? guests.slice(1).map((g) => g.id) : [], course: 3,
   }))
+  const target = table ? guests[0]?.id ?? null : who === '__new' ? null : who
   return (
     <Sheet open onClose={onClose} title={`${t('طلب لـ', 'Order for ')}${title}`}>
       <label className="grid gap-1.5"><span className="label">{t('لمين؟', 'For whom?')}</span>
         <select className="input" value={who} onChange={(e) => setWho(e.target.value)}>
+          {guests.length > 1 && <option value="__table">{t('للترابيزة كلها (يتقسم على الكل)', 'Whole table (shared by everyone)')}</option>}
           {guests.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           <option value="__new">{t('ضيف جديد…', 'New guest…')}</option>
         </select></label>
@@ -196,7 +211,7 @@ function WaiterOrder({ s, snap, menu, title, onClose, run }: { s: Session; snap:
       ))}
       <label className="grid gap-1.5 mt-3"><span className="label">{t('ملاحظة', 'Note')}</span><input className="input" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <button className="btn btn-pri w-full mt-4" disabled={!lines.length}
-        onClick={() => run(async () => { await api.waiterOrder(s.id, who === '__new' ? null : who, who === '__new' ? newName : null, lines); onClose() }, t('الطلب وصل المطبخ', 'Sent to the kitchen'))}>
+        onClick={() => run(async () => { await api.waiterOrder(s.id, target, who === '__new' ? newName : null, lines); onClose() }, t('الطلب وصل المطبخ', 'Sent to the kitchen'))}>
         {t('ابعت للمطبخ', 'Send to kitchen')}</button>
     </Sheet>
   )

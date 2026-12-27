@@ -8,7 +8,7 @@ import { supabase, mediaUrl } from '../../lib/supabase'
 import { Avatar, Loading, Sheet } from '../../components/ui'
 import type { Role } from '../../lib/types'
 
-interface StaffRow { id: string; name_ar: string; name_en: string; role: Role; phone: string | null; photo_path: string | null; active: boolean; locked_until: string | null; needs_pin?: boolean }
+interface StaffRow { id: string; name_ar: string; name_en: string; role: Role; phone: string | null; photo_path: string | null; active: boolean; locked_until: string | null; needs_pin?: boolean; pin_required?: boolean }
 type Draft = Partial<StaffRow> & { pin?: string }
 
 export default function Team() {
@@ -21,10 +21,11 @@ export default function Team() {
     queryFn: async () => {
       const { data, error } = await supabase.from('staff').select('id,name_ar,name_en,role,phone,photo_path,active,locked_until').order('role').order('name_ar')
       if (error) throw error
-      const pub = await supabase.from('staff_public').select('id,needs_pin')
+      const pub = await supabase.from('staff_public').select('id,needs_pin,pin_required')
       if (pub.error) throw pub.error
       const needs = new Set(pub.data.filter((x) => x.needs_pin).map((x) => x.id))
-      return (data as StaffRow[]).map((x) => ({ ...x, needs_pin: needs.has(x.id) }))
+      const open = new Set(pub.data.filter((x) => x.pin_required === false).map((x) => x.id))
+      return (data as StaffRow[]).map((x) => ({ ...x, needs_pin: needs.has(x.id), pin_required: !open.has(x.id) }))
     },
   })
   if (!list.data) return <Loading />
@@ -42,7 +43,7 @@ export default function Team() {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[40px]">{t('الفريق', 'Team')}</h1>
+        <h1 data-tour="oteam-top" className="text-[40px]">{t('الفريق', 'Team')}</h1>
         <button className="btn btn-pri" onClick={() => setD({ role: 'waiter', name_ar: '', name_en: '', pin: '' })}>{t('عامل جديد', 'New staff member')}</button>
       </div>
       <p className="text-sm text-mut">{t('ضيف العامل باسمه ودوره. أول مرة يدخل بيختار الـ PIN بتاعه بنفسه. لو نسيه أو حد عرفه، دوس "جدّد الـ PIN" وهو يختار واحد جديد في أول دخول. "مشرف التجربة" يقدر يتنقل بين كل الناس ويشوف الأبليكيشن من عينهم.', 'Add a person by name and role. They choose their own PIN the first time they sign in. If they forget it or it leaks, press "Renew PIN" and they choose a new one at their next sign-in. The demo supervisor can switch to anyone and see the app as them.')}</p>
@@ -53,11 +54,13 @@ export default function Team() {
             <div className="grid gap-1 flex-1">
               <b>{nm(p)}</b>
               <span className="text-xs text-mut">{roleName(p.role)}{p.phone && <> · <span dir="ltr">{p.phone}</span></>}</span>
+              {!p.pin_required && <span className="pill bg-herb-soft justify-self-start">{t('بيدخل من غير PIN', 'Signs in without a PIN')}</span>}
               {p.needs_pin && <span className="pill bg-sun/30 justify-self-start">{t('هيختار الـ PIN أول ما يدخل', 'Chooses a PIN at first sign-in')}</span>}
               {p.locked_until && new Date(p.locked_until) > new Date() && <span className="pill bg-tom text-white justify-self-start">{t('الدخول متقفل مؤقتاً', 'Temporarily locked')}</span>}
               <div className="flex gap-1.5 mt-1">
                 <button className="btn btn-sm" onClick={() => setD({ ...p, pin: '' })}>{t('تعديل', 'Edit')}</button>
-                {!p.needs_pin && <button className="btn btn-sm" onClick={() => run(() => api.resetPin(p.id), t('هيختار PIN جديد أول ما يدخل', 'They choose a new PIN at next sign-in'))}>{t('جدّد الـ PIN', 'Renew PIN')}</button>}
+                {p.role !== 'owner' && <button className="btn btn-sm" onClick={() => run(() => api.setPinRequired(p.id, !p.pin_required))}>{p.pin_required ? t('دخول من غير PIN', 'No PIN needed') : t('اطلب PIN', 'Require a PIN')}</button>}
+                {p.pin_required && !p.needs_pin && <button className="btn btn-sm" onClick={() => run(() => api.resetPin(p.id), t('هيختار PIN جديد أول ما يدخل', 'They choose a new PIN at next sign-in'))}>{t('جدّد الـ PIN', 'Renew PIN')}</button>}
                 <button className="btn btn-sm" onClick={() => run(() => api.staffActive(p.id, !p.active))}>{p.active ? t('وقّف حسابه', 'Disable') : t('رجّعه', 'Enable')}</button>
               </div>
             </div>

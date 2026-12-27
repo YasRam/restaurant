@@ -6,6 +6,7 @@ import TableJoin from '../pages/TableJoin'
 import Order from '../pages/Order'
 import Account from '../pages/Account'
 import StaffLogin from '../pages/StaffLogin'
+import Rate from '../pages/Rate'
 
 boot(
   <Routes>
@@ -15,6 +16,7 @@ boot(
       <Route path="/o/:id" element={<Order />} />
       <Route path="/account" element={<Account />} />
       <Route path="/staff" element={<StaffLogin />} />
+      <Route path="/rate/:guestId" element={<Rate />} />
       <Route path="*" element={<Home />} />
     </Route>
   </Routes>,

@@ -25,7 +25,7 @@ export interface Menu {
   settings: Settings; zones: Zone[]; categories: Category[]; items: MenuItem[]; byId: Record<string, MenuItem>
 }
 
-export interface StaffPublic extends Named { id: string; role: Role; photo_path: string | null; active: boolean; needs_pin?: boolean }
+export interface StaffPublic extends Named { id: string; role: Role; photo_path: string | null; active: boolean; needs_pin?: boolean; pin_required?: boolean }
 
 export interface Bill {
   subtotal: number; vat: number; service: number; fee: number; total: number
@@ -34,6 +34,7 @@ export interface Bill {
 export interface Session {
   id: string; kind: Kind; order_no: number; table_id: number | null; table_label: number | null
   status: 'open' | 'closed' | 'cancelled'; split_mode: 'together' | 'each'; tax_split: 'by_order' | 'equal'
+  split_parts: number | null; parts_paid: number[]
   bill_requested: boolean; customer_name: string | null; customer_phone: string | null; address: string | null
   zone_id: number | null; zone_fee: number | null; drive_min: number | null; pickup_offset: number
   lat: number | null; lng: number | null; distance_km: number | null

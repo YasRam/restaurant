@@ -40,7 +40,7 @@ export default function ViewAs() {
       </section>
 
       <section>
-        <h2 className="text-[26px] mb-3">{t('العاملين', 'Staff')}</h2>
+        <h2 data-tour="v-staff" className="text-[26px] mb-3">{t('العاملين', 'Staff')}</h2>
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))' }}>
           {staff.data?.filter((p) => p.active && p.role !== 'supervisor').map((p) => (
             <button key={p.id} onClick={() => actAs(p.id, HOME[p.role])} className="card grid justify-items-center gap-1.5 hover:border-herb">
@@ -52,7 +52,7 @@ export default function ViewAs() {
       </section>
 
       <section>
-        <h2 className="text-[26px] mb-3">{t('الزباين دلوقتي', 'Customers now')}</h2>
+        <h2 data-tour="v-customers" className="text-[26px] mb-3">{t('الزباين دلوقتي', 'Customers now')}</h2>
         {snap.sessions.length === 0 && <p className="text-mut">{t('مفيش أوردرات مفتوحة.', 'No open orders.')}</p>}
         <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))' }}>
           {snap.sessions.map((s) => (
@@ -68,7 +68,7 @@ export default function ViewAs() {
       </section>
 
       <section>
-        <h2 className="text-[26px] mb-3">{t('زبون جديد', 'New customer')}</h2>
+        <h2 data-tour="v-new" className="text-[26px] mb-3">{t('زبون جديد', 'New customer')}</h2>
         <div className="flex flex-wrap gap-2">
           {tables.data?.filter((x) => x.active).map((x) => (
             <button key={x.id} className="btn" onClick={() => setNewAt({ code: x.code, label: x.label })}>{t('على ترابيزة ', 'At table ')}{x.label}</button>

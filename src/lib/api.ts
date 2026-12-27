@@ -1,5 +1,5 @@
 import { supabase, ensureUser } from './supabase'
-import type { CartLine, Kind } from './types'
+import type { CartLine, Kind, Role } from './types'
 
 // error codes raised by the database functions, in both languages
 const ERRORS: Record<string, [string, string]> = {
@@ -27,6 +27,12 @@ const ERRORS: Record<string, [string, string]> = {
   bad_owner_pin: ['PIN صاحب المطعم لازم يكون من 6 لـ 8 أرقام', 'The owner PIN must be 6 to 8 digits'],
   pin_not_set: ['لسه مفيش PIN، اختار واحد الأول', 'No PIN yet; choose one first'],
   pin_already_set: ['الـ PIN اتعمل قبل كده، ادخل بيه', 'A PIN is already set; sign in with it'],
+  last_guest: ['لازم يفضل ضيف واحد على الأقل', 'At least one guest must stay'],
+  guest_has_orders: ['الضيف ده عليه طلبات أو دفع، مينفعش يتشال', 'This guest has orders or payments and cannot be removed'],
+  bad_parts: ['عدد الأجزاء مش مناسب', 'That number of parts does not work'],
+  not_split: ['الحساب مش متقسّم', 'The bill is not split'],
+  no_pin_needed: ['الشخص ده بيدخل من غير PIN', 'This person signs in without a PIN'],
+  owner_needs_pin: ['صاحب المطعم لازم يدخل بـ PIN', 'The owner must use a PIN'],
   bad_name: ['اكتب الاسم', 'Enter a name'],
   bad_phone: ['اكتب رقم موبايل صحيح', 'Enter a valid mobile number'],
   bad_address: ['اكتب العنوان بالتفصيل', 'Enter the full address'],
@@ -99,6 +105,8 @@ export const api = {
     rpc<{ ok: boolean; role?: string; attempts_left?: number }>('staff_login', { p_staff_id: staffId, p_pin: pin }),
   setFirstPin: (staffId: string, pin: string) => rpc<{ ok: boolean; role?: string }>('set_first_pin', { p_staff_id: staffId, p_pin: pin }),
   resetPin: (staffId: string) => rpc('reset_pin', { p_staff_id: staffId }),
+  setPinRequired: (staffId: string, required: boolean) => rpc('set_pin_required', { p_staff_id: staffId, p_required: required }),
+  ratingSheet: (guestId: string) => rpc<RatingSheet>('rating_sheet', { p_guest_id: guestId }),
   logout: () => rpc('staff_logout'),
   actAs: (staffId: string | null) => rpc('act_as', { p_staff_id: staffId }),
   accept: (id: string) => rpc('accept_item', { p_id: id }),
@@ -114,6 +122,10 @@ export const api = {
   waiterOrder: (sessionId: string, guestId: string | null, newGuest: string | null, lines: CartLine[]) =>
     rpc<number>('waiter_order', { p_session_id: sessionId, p_guest_id: guestId, p_new_guest: newGuest, p_items: cartToItems(lines) }),
   collectCash: (sessionId: string, guestId: string | null) => rpc<number>('collect_cash', { p_session_id: sessionId, p_guest_id: guestId }),
+  addGuest: (sessionId: string, name: string) => rpc<string>('staff_add_guest', { p_session_id: sessionId, p_name: name }),
+  removeGuest: (guestId: string) => rpc('staff_remove_guest', { p_guest_id: guestId }),
+  setSplitParts: (sessionId: string, parts: number | null) => rpc('set_split_parts', { p_session_id: sessionId, p_parts: parts }),
+  collectPart: (sessionId: string, part: number) => rpc<number>('collect_part', { p_session_id: sessionId, p_part: part }),
   closeSession: (sessionId: string) => rpc('close_session', { p_session_id: sessionId }),
   handover: (sessionId: string) => rpc<number>('handover', { p_session_id: sessionId }),
   riderPickup: (sessionId: string) => rpc('rider_pickup', { p_session_id: sessionId }),
@@ -148,13 +160,20 @@ export interface TableInfo {
 }
 
 export interface OwnerStats {
-  kpis: { orders: number; dine_guests: number; revenue: number; items: number; avg_stay: number; food_rating: number | null; staff_rating: number | null }
+  kpis: { orders: number; dine_guests: number; revenue: number; items: number; avg_stay: number; food_rating: number | null; staff_rating: number | null
+    food_ratings: number; staff_ratings: number; open_orders: number; in_kitchen: number; calls: number }
+  recent_ratings: { at: string; kind: 'food' | 'staff'; target: string; stars: number }[]
   channels: Partial<Record<Kind, { orders: number; revenue: number; avg_minutes: number }>>
   tables: { table_id: number; label: number; area_ar: string; area_en: string; visits: number; avg_guests: number; avg_stay: number; revenue: number }[]
   hours: Record<string, { orders: number; people: number }>
   items: { item_id: string; qty: number; revenue: number; rating: number | null; ratings: number }[]
   staff: Record<string, { rating: number; ratings: number }>
   settlements: { id: string; staff_id: string; amount: number; created_at: string }[]
+}
+
+export interface RatingSheet {
+  session: { id: string; kind: Kind; order_no: number; status: string; table_label: number | null; opened_at: string; closed_at: string | null }
+  items: string[]; served_by: string[]; rate_roles: Role[]; food: Record<string, number>; staff: Record<string, number>
 }
 
 export interface Quote { distance_km: number; zone_id: number; fee: number; drive_min: number; name_ar: string; name_en: string }

@@ -40,15 +40,22 @@ export default function StaffLogin() {
   }
   const press = (d: string) => { const p = (pin + d).slice(0, 8); setPin(p); if (p.length === 8) submit(p) }
   const reset = () => { setWho(null); setPin(''); setFirst(null) }
+  // people the owner lets in without a PIN: one tap
+  const enter = async (p: StaffPublic) => {
+    setBusy(true)
+    try { const r = await api.login(p.id, ''); await qc.invalidateQueries(); location.href = HOME[r.role as Role] }
+    catch (e) { toast.error(errorText(e, lang)) } finally { setBusy(false) }
+  }
 
   if (!who) return (
     <div>
       <h1 className="text-[40px] mb-4">{t('مين بيدخل؟', 'Who is signing in?')}</h1>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
         {staff.data?.filter((p) => p.active).map((p) => (
-          <button key={p.id} onClick={() => setWho(p)} className="card grid justify-items-center gap-1.5 hover:border-herb">
+          <button key={p.id} onClick={() => (p.pin_required === false ? enter(p) : setWho(p))} disabled={busy} className="card grid justify-items-center gap-1.5 hover:border-herb">
             <Avatar person={p} size={72} /><b>{nm(p)}</b><span className="text-xs text-mut">{role(p.role)}</span>
             {p.needs_pin && <span className="pill bg-sun/30 text-xs">{t('أول دخول', 'First sign-in')}</span>}
+            {p.pin_required === false && <span className="pill bg-herb-soft text-xs">{t('من غير PIN', 'No PIN')}</span>}
           </button>
         ))}
       </div>

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useLang } from '../lib/i18n'
 import { useLive } from '../hooks/data'
-import { COMMON, GUIDES, TOURS } from '../lib/guide'
+import { APP_TOURS, COMMON, GUIDES, PAGE_TOURS } from '../lib/guide'
 import type { AppKey } from '../components/Shell'
 
 /** how each staff screen works, in plain words, with a button to replay the tour */
@@ -11,10 +11,11 @@ export default function Guide({ app }: { app: AppKey }) {
   const i = lang === 'ar' ? 0 : 1
   const staffId = live.data?.snap.me.real_staff_id
   const replay = () => {
-    if (staffId) { try { localStorage.removeItem(`sofra-tour:${app}:${staffId}`) } catch { /* ignore */ } }
+    // forget every tour of this app, so its first page starts the full tour again
+    if (staffId) { try { Object.keys(localStorage).filter((k) => k.startsWith(`sofra-tour:${app}`) && k.endsWith(`:${staffId}`)).forEach((k) => localStorage.removeItem(k)) } catch { /* ignore */ } }
     location.href = `/${app}/`
   }
-  const screen = TOURS[app]
+  const screen = [...(APP_TOURS[app] ?? []), ...Object.entries(PAGE_TOURS).filter(([k]) => k.startsWith(`${app}/`)).flatMap(([, v]) => v)]
   return (
     <div className="grid gap-5 max-w-3xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">

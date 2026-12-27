@@ -45,7 +45,7 @@ export default function MenuAdmin() {
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[40px]">{t('المنيو', 'Menu')}</h1>
+        <h1 data-tour="om-top" className="text-[40px]">{t('المنيو', 'Menu')}</h1>
         <div className="flex gap-2"><button className="btn" onClick={() => setCat({ name_ar: '', name_en: '', course: 3, sort: m.categories.length + 1 })}>{t('قسم جديد', 'New section')}</button>
           <button className="btn btn-pri" onClick={() => setDraft(blank(m.categories[0]?.id ?? 1))}>{t('أكلة جديدة', 'New dish')}</button></div>
       </div>

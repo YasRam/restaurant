@@ -344,3 +344,42 @@ select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4
 select t_expect_fail('select delivery_quote(31.21, 29.91)','no_restaurant_location');
 reset role;
 \echo ALL LOCATION FLOWS PASSED
+
+\echo '--- PIN-less staff, rating sheet, live dashboard'
+select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4000-8000-000000000021','role','authenticated')::text, false); set role authenticated;
+select 'pinless login '||(staff_login('10000000-0000-4000-8000-000000000003', null)->>'ok');
+select 'pinless listed needs_pin '||needs_pin||' required '||pin_required from staff_public where id='10000000-0000-4000-8000-000000000003';
+select t_expect_fail('select set_first_pin(''10000000-0000-4000-8000-000000000003'',''1234'')','no_pin_needed');
+select 'pin still checked '||(staff_login('10000000-0000-4000-8000-000000000004', '0000')->>'ok');
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub',:down,'role','authenticated')::text, false); set role authenticated;
+select t_expect_fail('select set_pin_required(''10000000-0000-4000-8000-000000000001'', false)','owner_needs_pin');
+select set_pin_required('10000000-0000-4000-8000-000000000004', false);
+select 'kpis '||(owner_stats(now() - interval '1 day', now() + interval '1 minute')->'kpis')::text;
+reset role;
+select g.id as rg, g.user_id as ru from guests g join sessions s on s.id = g.session_id where exists (select 1 from order_items oi where oi.guest_id = g.id and oi.status = 'served') and g.user_id is not null and s.status = 'closed' order by s.opened_at desc limit 1 \gset
+select set_config('request.jwt.claims', json_build_object('sub',:'ru','role','authenticated')::text, false); set role authenticated;
+select 'sheet items '||jsonb_array_length(rating_sheet(:'rg')->'items')||' served_by '||jsonb_array_length(rating_sheet(:'rg')->'served_by');
+reset role;
+\echo '--- waiter: guests and split into parts'
+reset role;
+select id as tfree from dining_tables t where active and not exists (select 1 from sessions s where s.table_id = t.id and s.status = 'open') order by label limit 1 \gset
+select id as dish from menu_items where active and available order by price limit 1 \gset
+select set_config('request.jwt.claims', json_build_object('sub','eeeeeeee-0000-4000-8000-000000000031','role','authenticated')::text, false); set role authenticated;
+select staff_login('10000000-0000-4000-8000-000000000005', null) is not null as waiter_in;
+select open_walkin(:tfree) as ws \gset
+select staff_add_guest(:'ws', 'منى') as g2 \gset
+select staff_add_guest(:'ws', 'زائد') as g3 \gset
+select staff_remove_guest(:'g3');
+select id as g1 from guests where session_id = :'ws' and id <> :'g2' limit 1 \gset
+select waiter_order(:'ws', :'g1', null, jsonb_build_array(jsonb_build_object('item_id', :'dish', 'qty', 2, 'modifier_ids', '[]'::jsonb, 'removed_ids', '[]'::jsonb, 'share_with', jsonb_build_array(:'g2'), 'course', 3)));
+select t_expect_fail(format('select staff_remove_guest(%L)', :'g2'), 'guest_has_orders');
+select set_split_parts(:'ws', 3);
+select collect_part(:'ws', 1) as p1 \gset
+select t_expect_fail(format('select collect_part(%L, 1)', :'ws'), 'already_paid');
+select collect_part(:'ws', 2) as p2 \gset
+select collect_part(:'ws', 3) as p3 \gset
+reset role;
+select 'parts '||:p1||' + '||:p2||' + '||:p3||' = '||(:p1 + :p2 + :p3)||' total '||(app.bill(:'ws')->>'total')||' paid '||app.fully_paid(:'ws');
+select case when abs((:p1 + :p2 + :p3) - (app.bill(:'ws')->>'total')::numeric) < 0.001 then 'parts exact' else 'PARTS MISMATCH' end;
+\echo ALL DEMO READY FLOWS PASSED

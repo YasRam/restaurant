@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -9,7 +9,7 @@ import { estimate, progress } from '../lib/kitchen'
 import { useCart, useLive, useMenu, useNow, useStaff } from '../hooks/data'
 import { stepOf } from '../components/Shell'
 import { DishSheet, MenuBrowser, lineText } from '../components/MenuBrowser'
-import { Avatar, Bar, DishPhoto, Empty, Loading, Seg, Sheet, Stars, StatusPill } from '../components/ui'
+import { Avatar, Bar, DishPhoto, Empty, Loading, Seg, Sheet, StatusPill } from '../components/ui'
 import type { Guest, Menu, MenuItem, Session, Snapshot } from '../lib/types'
 
 type Tab = 'menu' | 'orders' | 'bill'
@@ -45,7 +45,7 @@ export default function Order() {
     try { await fn(); if (ok) toast.success(ok); await refresh() } catch (e) { toast.error(errorText(e, lang)) }
   }
 
-  if (s.status !== 'open') return <Thanks s={s} me={me} snap={snap} menu={m} />
+  if (s.status !== 'open') return <Thanks s={s} me={me} />
 
   const dine = s.kind === 'dine'
   const cartTotal = cart.lines.reduce((a, l) => {
@@ -326,7 +326,8 @@ function BillTab({ s, snap, menu, guests, me, run }: { s: Session; snap: Snapsho
             </div>
           </div>
         )}
-      {(s.fully_paid || mePaid) && <RateCard sessionId={s.id} me={me} snap={snap} menu={menu} />}
+      {s.split_parts && <p className="card text-sm">{t(`الويتر قسّم الشيك على ${s.split_parts} أجزاء، اتدفع منهم ${s.parts_paid.length}.`, `The waiter split the check into ${s.split_parts} parts; ${s.parts_paid.length} paid.`)}</p>}
+      {(s.fully_paid || mePaid) && <RateLink me={me} />}
       <PaySheet open={payOpen} amount={pend(whole ? null : me.id)?.amount ?? due} onClose={() => setPayOpen(false)}
         onPay={() => run(async () => { await api.payOnline(me.id, whole); setPayOpen(false) }, t('تم الدفع', 'Payment done'))} />
     </div>
@@ -356,58 +357,24 @@ function PaySheet({ open, amount, onClose, onPay }: { open: boolean; amount: num
   )
 }
 
-function RateCard({ sessionId, me, snap, menu }: { sessionId: string; me: Guest; snap: Snapshot; menu: Menu }) {
-  const { t, nm } = useLang()
-  const staff = useStaff()
-  const key = `sofra-rated-${me.id}`
-  const [done, setDone] = useState(() => localStorage.getItem(key) === '1')
-  const [food, setFood] = useState<Record<string, number>>({})
-  const [ppl, setPpl] = useState<Record<string, number>>({})
-  const s = snap.sessions.find((x) => x.id === sessionId)
-  const items = useMemo(() => [...new Set(snap.items.filter((i) => i.session_id === sessionId && (s?.split_mode === 'together' || i.guest_id === me.id
-    || snap.shares.some((x) => x.order_item_id === i.id && x.guest_id === me.id))).map((i) => i.item_id))], [snap, sessionId, me.id, s?.split_mode])
-  const involved = new Set<string>([
-    ...snap.items.filter((i) => i.session_id === sessionId).flatMap((i) => [i.chef_id, i.ordered_by_staff]),
-    ...snap.calls.filter((c) => c.session_id === sessionId).map((c) => c.waiter_id),
-    ...snap.payments.filter((p) => p.session_id === sessionId).map((p) => p.collected_by),
-    s?.rider_id ?? null,
-  ].filter(Boolean) as string[])
-  if (done) return <Note title={t('وصلنا تقييمك، شكراً', 'Thanks for your rating')} />
-  // the owner chooses which roles guests may rate
-  const people = (staff.data ?? []).filter((p) => p.active && snap.rate_roles.includes(p.role))
-    .sort((a, b) => Number(involved.has(b.id)) - Number(involved.has(a.id)))
-  const role = (r: string) => (r === 'chef' ? t('طباخ', 'Chef') : r === 'waiter' ? t('ويتر', 'Waiter') : r === 'cashier' ? t('كاشير', 'Cashier') : t('طيار دليفري', 'Rider'))
-  const send = async () => {
-    if (!Object.keys(food).length && !Object.keys(ppl).length) return toast(t('اختار نجوم الأول', 'Pick some stars first'))
-    try { await api.rate(me.id, food, ppl); localStorage.setItem(key, '1'); setDone(true); toast.success(t('شكراً على تقييمك', 'Thanks for rating')) }
-    catch (e) { toast.error(errorText(e, 'ar')) }
-  }
+/** opens the rating page for this guest */
+function RateLink({ me }: { me: Guest }) {
+  const { t } = useLang()
   return (
-    <div className="card grid gap-3">
-      <h2 className="text-[26px]">{t('قيّم تجربتك', 'Rate your visit')}</h2>
-      <div>{items.map((id) => <div key={id} className="flex justify-between items-center border-b border-line py-1"><span>{nm(menu.byId[id])}</span><Stars value={food[id] ?? 0} onChange={(n) => setFood({ ...food, [id]: n })} label={nm(menu.byId[id])} /></div>)}</div>
-      {people.length > 0 && <p className="label">{t('مين خدمك؟ اختار من الصور أو بالاسم', 'Who served you? Pick by photo or name')}</p>}
-      <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-        {people.map((p) => (
-          <div key={p.id} className={`rounded-2xl bg-soft p-3 grid justify-items-center text-center gap-1 border-2 ${involved.has(p.id) ? 'border-herb' : 'border-transparent'}`}>
-            <Avatar person={p} size={60} /><b>{nm(p)}</b>
-            <span className="text-xs text-mut">{role(p.role)}{involved.has(p.id) && ` · ${t('خدمك', 'served you')}`}</span>
-            <Stars value={ppl[p.id] ?? 0} onChange={(n) => setPpl({ ...ppl, [p.id]: n })} label={nm(p)} />
-          </div>
-        ))}
-      </div>
-      <button className="btn btn-pri" onClick={send}>{t('ابعت التقييم', 'Send rating')}</button>
-    </div>
+    <Link to={`/rate/${me.id}`} className="card flex items-center justify-between gap-3 hover:border-herb">
+      <span><b className="text-xl block">{t('قيّم تجربتك ⭐', 'Rate your visit ⭐')}</b><span className="text-sm text-mut">{t('الأطباق ومين خدمك، في دقيقة', 'Dishes and who served you, in a minute')}</span></span>
+      <span className="btn btn-pri btn-sm">{t('قيّم', 'Rate')}</span>
+    </Link>
   )
 }
 
-function Thanks({ s, me, snap, menu }: { s: Session; me: Guest; snap: Snapshot; menu: Menu }) {
+function Thanks({ s, me }: { s: Session; me: Guest }) {
   const { t, lang } = useLang()
   return (
     <div className="max-w-2xl mx-auto grid gap-4">
       <div><h1 className="text-[44px]">{t('شكراً لزيارتكم', 'Thanks for visiting')}</h1>
         <p className="text-mut">{s.kind === 'dine' ? `${t('ترابيزة ', 'Table ')}${s.table_label}` : `#${s.order_no}`} · <span className="num">{money(s.total ?? s.bill.total, lang)}</span></p></div>
-      <RateCard sessionId={s.id} me={me} snap={snap} menu={menu} />
+      <RateLink me={me} />
       <Link to="/" className="btn">{t('طلب جديد', 'New order')}</Link>
     </div>
   )

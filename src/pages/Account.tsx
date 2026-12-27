@@ -98,7 +98,10 @@ export default function Account() {
                 <div className="flex justify-between gap-2"><b>{kindName(o.kind)} {o.kind === 'dine' ? `· ${t('ترابيزة ', 'Table ')}${o.table_label}` : `#${o.order_no}`}</b><span className="num font-bold">{money(Number(o.total), lang)}</span></div>
                 <span className="text-xs text-mut">{new Date(o.opened_at).toLocaleString(lang === 'en' ? 'en-GB' : 'ar-EG', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                 <span className="text-sm">{o.items.map((i) => `${i.qty}× ${nm(menu.data!.byId[i.item_id])}`).join(t('، ', ', ')) || t('من غير أصناف باسمك', 'No dishes under your name')}</span>
-                {o.status === 'open' && <Link to={`/o/${o.session_id}`} className="btn btn-sm btn-pri justify-self-start">{t('افتح الأوردر', 'Open order')}</Link>}
+                <div className="flex gap-2">
+                  {o.status === 'open' && <Link to={`/o/${o.session_id}`} className="btn btn-sm btn-pri">{t('افتح الأوردر', 'Open order')}</Link>}
+                  {o.items.length > 0 && <Link to={`/rate/${o.guest_id}`} className="btn btn-sm">{t('⭐ قيّم', '⭐ Rate')}</Link>}
+                </div>
               </div>
             ))}
           </div>

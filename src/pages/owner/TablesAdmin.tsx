@@ -22,7 +22,7 @@ export default function TablesAdmin() {
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <h1 className="text-[40px]">{t('الترابيزات والأكواد', 'Tables and QR codes')}</h1>
+        <h1 data-tour="ot-top" className="text-[40px]">{t('الترابيزات والأكواد', 'Tables and QR codes')}</h1>
         <div className="flex gap-2"><button className="btn" onClick={() => print()}>{t('اطبع الأكواد', 'Print codes')}</button>
           <button className="btn btn-pri" onClick={() => setD({ label: String(Math.max(0, ...tables.data!.map((x) => x.label)) + 1), seats: '4', area_ar: 'داخلي', area_en: 'Inside' })}>{t('ترابيزة جديدة', 'New table')}</button></div>
       </div>

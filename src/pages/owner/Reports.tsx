@@ -46,7 +46,7 @@ export default function Reports() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap justify-between items-center gap-3">
-        <h1 className="text-[34px]">{t('تقرير الفريق', 'Team report')}</h1>
+        <h1 data-tour="or-top" className="text-[34px]">{t('تقرير الفريق', 'Team report')}</h1>
         <Seg value={period} onChange={setPeriod} options={[['today', t('النهارده', 'Today')], ['week', t('آخر ٧ أيام', 'Last 7 days')], ['month', t('آخر ٣٠ يوم', 'Last 30 days')]]} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 items-start">

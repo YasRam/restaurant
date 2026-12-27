@@ -36,3 +36,4 @@
 .driver-popover.sofra-tour .driver-popover-next-btn { background: #1d6a44; color: #fff; border-color: #1d6a44; }
 [dir='rtl'] .driver-popover.sofra-tour { direction: rtl; text-align: right; }
 [dir='rtl'] .driver-popover.sofra-tour .driver-popover-close-btn { right: auto; left: 0; }
+.driver-popover.sofra-tour .sofra-tour-skip { background: transparent; border: 0; color: #6b6257; text-decoration: underline; margin-inline-end: auto; }

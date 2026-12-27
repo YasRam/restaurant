@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -7,7 +7,7 @@ import { api, errorText } from '../lib/api'
 import { useLive, useMenu, useStaff } from '../hooks/data'
 import { Avatar, Badge, Loading } from './ui'
 import type { Role, Snapshot } from '../lib/types'
-import { startTour, tourSeen } from './Tour'
+import { autoTour, hasPageTour, startTour } from './Tour'
 
 /** each role's own app */
 export const HOME: Record<Role, string> = {
@@ -88,12 +88,17 @@ export function StaffShell({ app }: { app: AppKey }) {
   const loc = useLocation()
   const realId = live.data?.snap?.me.real_staff_id
   const onGuide = loc.pathname.startsWith('/guide')
-  // first visit of this app by this person: walk them through the screen once
+  const path = loc.pathname.replace(/\/$/, '') || '/'
+  const [help, setHelp] = useState(false)
+  // first visit of the app: the whole tour; after that, each page's own tour on its first visit
   useEffect(() => {
-    if (!realId || onGuide || tourSeen(app, realId)) return
-    const id = setTimeout(() => startTour(app, realId, lang), 900)
+    if (!realId || onGuide) return
+    const mode = autoTour(app, path, realId)
+    if (!mode) return
+    const id = setTimeout(() => startTour(app, path, realId, lang, mode), 900)
     return () => clearTimeout(id)
-  }, [realId, onGuide, app, lang])
+  }, [realId, onGuide, app, path, lang])
+  const tour = (mode: 'page' | 'full') => { setHelp(false); if (realId) startTour(app, path, realId, lang, mode) }
   if (live.isLoading) return <Loading />
   const snap = live.data?.snap
   if (!snap?.me.real_staff_id) return <Navigate to="/login" replace />
@@ -132,8 +137,18 @@ export function StaffShell({ app }: { app: AppKey }) {
         </nav>
         <div className="flex items-center gap-2 ms-auto">
           {person && <span className="hidden sm:flex items-center gap-2 text-sm font-semibold"><Avatar person={person} size={32} />{nm(person)}</span>}
-          <Link to="/guide" data-tour="s-help" aria-label={t('الشرح', 'Guide')} title={t('الشرح', 'Guide')}
-            className="border-[1.5px] border-sunk/35 rounded-full w-[38px] min-h-[38px] inline-flex items-center justify-center text-lg font-bold">{lang === 'ar' ? '؟' : '?'}</Link>
+          <div className="relative">
+            <button data-tour="s-help" aria-label={t('الشرح', 'Guide')} aria-expanded={help} onClick={() => setHelp(!help)}
+              className="border-[1.5px] border-sunk/35 rounded-full w-[38px] min-h-[38px] inline-flex items-center justify-center text-lg font-bold">{lang === 'ar' ? '؟' : '?'}</button>
+            {help && <>
+              <button className="fixed inset-0 z-30 cursor-default" aria-label={t('اقفل', 'Close')} onClick={() => setHelp(false)} />
+              <div className="absolute end-0 top-[44px] z-40 bg-white text-ink rounded-xl shadow-lg border border-line grid min-w-[13rem] py-1 text-sm font-semibold">
+                {!onGuide && hasPageTour(app, path) && <button className="text-start px-4 py-2.5 hover:bg-soft" onClick={() => tour('page')}>{t('▶ جولة الصفحة دي', '▶ Tour of this page')}</button>}
+                {!onGuide && <button className="text-start px-4 py-2.5 hover:bg-soft" onClick={() => tour('full')}>{t('↺ الجولة كلها من الأول', '↺ Full tour from the start')}</button>}
+                <Link className="px-4 py-2.5 hover:bg-soft" to="/guide" onClick={() => setHelp(false)}>{t('📖 صفحة الشرح', '📖 Guide page')}</Link>
+              </div>
+            </>}
+          </div>
           <LangButton />
           <button className="border-[1.5px] border-sunk/35 rounded-full px-3 min-h-[38px] text-sm font-semibold" onClick={logout}>{t('خروج', 'Sign out')}</button>
         </div>

@@ -51,7 +51,7 @@ export default function SettingsAdmin() {
   )
   return (
     <div className="grid gap-6 max-w-3xl">
-      <h1 className="text-[40px]">{t('الإعدادات', 'Settings')}</h1>
+      <h1 data-tour="os-top" className="text-[40px]">{t('الإعدادات', 'Settings')}</h1>
       <div className="card grid gap-3 sm:grid-cols-2">
         {field('restaurant_name', t('اسم المطعم', 'Restaurant name'), 'text')}
         {field('max_devices', t('أقصى أجهزة على الترابيزة', 'Max devices per table'))}
@@ -78,7 +78,7 @@ export default function SettingsAdmin() {
         <p className="text-xs text-mut sm:col-span-2">{t('الطلبات اللي اتبعتت قبل التغيير بتفضل بالضريبة القديمة.', 'Orders already sent keep the VAT they were placed with.')}</p>
       </div>
       <div className="card grid gap-3">
-        <h2 className="text-[24px]">{t('التوصيل بالمسافة', 'Delivery by distance')}</h2>
+        <h2 data-tour="os-delivery" className="text-[24px]">{t('التوصيل بالمسافة', 'Delivery by distance')}</h2>
         <p className="text-sm text-mut">{t('الزبون بيحط دبوس على مكانه. المسافة = خط مستقيم من المطعم × معامل الطريق، وبعدين بياخد سعر أول شريحة تغطيها. أبعد من آخر شريحة شغالة مش بنوصل.', 'The customer drops a pin. Distance = straight line from the restaurant × road factor, then the first tier that covers it sets the price. Beyond the last active tier we do not deliver.')}</p>
         <span className="label">{t('مكان المطعم', 'Restaurant location')}</span>
         <MapPicker value={pin} onChange={setPin} height={240} />
@@ -103,7 +103,7 @@ export default function SettingsAdmin() {
         <button className="btn btn-sm justify-self-start" onClick={() => setZones([...zones, { name_ar: '', name_en: '', max_km: '', fee: 0, drive_min: 15, active: true }])}>{t('+ شريحة', '+ Tier')}</button>
       </div>
       <div className="card grid gap-3">
-        <h2 className="text-[24px]">{t('الأرقام الممنوعة', 'Blocked numbers')}</h2>
+        <h2 data-tour="os-blocked" className="text-[24px]">{t('الأرقام الممنوعة', 'Blocked numbers')}</h2>
         <p className="text-xs text-mut">{t('الرقم بيتمنع لما حد يدوس "وهمي: إلغاء وحظر الرقم" على أوردر. الرقم الممنوع مايقدرش يعمل تيك أواي أو ديليفري.', 'A number is blocked when staff press "Fake: cancel and block". It cannot place takeaway or delivery orders.')}</p>
         {blocked.data?.length ? blocked.data.map((b) => (
           <div key={b.phone} className="flex items-center justify-between gap-2 border-b border-line pb-2">
