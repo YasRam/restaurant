@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useLang } from '../lib/i18n'
 import { api, errorText } from '../lib/api'
@@ -80,7 +80,6 @@ export default function Home() {
           </form>
         </>
       )}
-      <p className="text-center mt-10"><Link to="/staff" className="text-mut underline underline-offset-4">{t('دخول العاملين', 'Staff sign in')}</Link></p>
     </div>
   )
 }
