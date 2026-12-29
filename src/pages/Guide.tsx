@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useLang } from '../lib/i18n'
 import { useLive } from '../hooks/data'
 import { APP_TOURS, COMMON, GUIDES, PAGE_TOURS } from '../lib/guide'
-import type { AppKey } from '../components/Shell'
+import { Credit, type AppKey } from '../components/Shell'
 
 /** how each staff screen works, in plain words, with a button to replay the tour */
 export default function Guide({ app }: { app: AppKey }) {
@@ -46,6 +46,7 @@ export default function Guide({ app }: { app: AppKey }) {
           </ul>
         </details>
       ))}
+      <Credit />
     </div>
   )
 }

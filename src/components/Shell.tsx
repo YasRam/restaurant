@@ -46,8 +46,18 @@ export function PublicShell() {
           <LangButton />
         </div>
       </header>
-      <main className="px-4 pt-5 pb-32 max-w-4xl mx-auto"><Outlet /></main>
+      <main className="px-4 pt-5 pb-32 max-w-4xl mx-auto"><Outlet /><Credit /></main>
     </>
+  )
+}
+
+/** who built the app */
+export function Credit() {
+  const { t } = useLang()
+  return (
+    <p className="text-center text-xs text-mut mt-12">
+      {t('تطوير', 'Built by')} <a href="https://tutelalabs.ai" target="_blank" rel="noreferrer" className="underline underline-offset-2">Tutela Labs</a>
+    </p>
   )
 }
 

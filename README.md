@@ -173,3 +173,12 @@ tests                 اختبارات قاعدة البيانات والمتص�
 ## ملاحظات
 - المشروع المجاني على Supabase **بيقف لو محدش استخدمه أسبوع**، وبترجّعه من الـ Dashboard. المطعم الشغال كل يوم مش هيتأثر بده.
 - صور الأكلات التجريبية متعملة 3D، فبدّلها بصور حقيقية من شاشة المنيو.
+
+## مين عمل التطبيق
+
+سُفرة من تطوير **Tutela Laboratories for Applied Artificial Intelligence Research** (Tutela Labs).
+
+- الموقع: https://tutelalabs.ai
+- التواصل: support@tutelalabs.com
+
+© 2026 Tutela Laboratories for Applied Artificial Intelligence Research. كل الحقوق محفوظة.

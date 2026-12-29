@@ -2,6 +2,8 @@
   "name": "sofra",
   "private": true,
   "version": "1.0.0",
+  "author": "Tutela Laboratories for Applied Artificial Intelligence Research <support@tutelalabs.com> (https://tutelalabs.ai)",
+  "homepage": "https://tutelalabs.ai",
   "type": "module",
   "scripts": {
     "dev": "vite",
